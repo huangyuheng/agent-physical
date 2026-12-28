@@ -1,0 +1,93 @@
+# 🩺 Agent 号脉 (agent-haomai)
+
+**一条命令，给你所有的 Agent 号脉。**
+
+你可能同时在用 Claude Code、Codex、DeepSeek Harness、Kimi Code 写代码，还有一个 OpenClaw / Hermes 在帮你管生活。技能装了一堆、MCP 配了一串、记忆文件越写越长、定时任务悄悄失败——这些问题平时没人告诉你。
+
+`agent-haomai` 只读扫描你本机所有 Agent 的配置、技能、记忆和任务，给出一张五维体检报告：**安全 · 配置 · 记忆 · 任务与通道 · 臃肿**，每处病灶都带证据路径和调理建议。
+
+> **隐私承诺**：只读扫描、不联网、不修改任何配置、不展示任何密钥原文。凭据文件只检查权限位，连内容都不读。零依赖，代码可逐行审计。
+
+[English README](README.en.md)
+
+## 快速开始
+
+```bash
+npx agent-haomai              # 体检当前目录 + 本机所有 Agent
+npx agent-haomai --html       # 额外生成一张可截图分享的 HTML 体检卡
+npx agent-haomai --json       # JSON 输出，供 CI / 脚本消费
+npx agent-haomai --fail-on medium   # CI 门禁：有中级以上病灶就失败
+```
+
+需要 Node.js ≥ 18。也可以克隆后直接跑：`node src/cli.mjs`。
+
+## 覆盖的 Agent
+
+| Agent | 类型 | 检查内容 |
+|---|---|---|
+| Claude Code | 编程 | skills、`.mcp.json`、settings、CLAUDE.md |
+| Codex | 编程 | skills、`config.toml`、AGENTS.md、凭据权限 |
+| DeepSeek Harness | 编程 | `.dsh/skills` 多层目录、AGENTS.md、凭据权限 |
+| Kimi Code | 编程 | skills、`mcp.json`、`config.toml` |
+| TRAE | 编程 | skills、`.trae/mcp.json` |
+| CodeBuddy | 编程 | skills、`.mcp.json` |
+| OpenClaw | 个人 | 记忆、HEARTBEAT、cron、SOUL/AGENTS |
+| Hermes | 个人 | 记忆、skills、配置、`.env` 权限 |
+| 通用工作区 | 个人 | `MEMORY.md`、`TODO.md`、`memory/`、`logs/` |
+
+## 查什么（24 条规则）
+
+**安全**：配置文件明文密钥、MCP 用 npx/uvx 未锁定版本、curl|sh 远程执行、过宽权限（跳过确认/通配放行）、凭据文件权限过宽、技能里含覆盖指令/读凭据目录/外发数据类表述。
+
+**配置**：技能缺 frontmatter 被静默忽略、技能目录多套一层、同一技能装多份、指令文件过长、指令自相矛盾（如同时要求中文和英文回复）、`@引用` 指向不存在的文件、MCP 配置 JSON 损坏、MCP 服务重复配置。
+
+**记忆**：记忆文件长期未更新但含未完成承诺、同一件事肯定否定两种说法、记忆臃肿、记忆里存了明文密钥。
+
+**任务与通道**：心跳/任务文件为空转、日志里近期失败堆积、带日期的待办已过期未闭环。
+
+**臃肿**：技能数量过多、指令+技能描述每轮固定占用上下文过高、MCP 服务过多。
+
+## 示例输出
+
+```
+🩺 Agent 号脉 — 体检报告
+   检出 Agent：Claude Code、DeepSeek Harness、Kimi Code
+   家底：37 个技能 · 9 个 MCP 服务 · 固定上下文约 4200 tokens/轮
+
+   综合评分 78/100 — 略有虚火
+   安全　　　　 ████████████████░░░░ 75
+   配置　　　　 ██████████████░░░░░░ 64
+   ...
+
+   🟠 [SEC02·中] Claude Code — MCP 服务「demo」用 npx 拉取但未锁定版本
+      位置：./.mcp.json
+      调理：把包名写成 name@x.y.z 锁定版本
+```
+
+仓库 `examples/` 里有一套带病灶的演示环境，可以直接跑：
+`node src/cli.mjs examples/demo-project --home examples/demo-home --html`
+
+## 设计原则
+
+- **宁缺毋滥**：每条规则都要有证据路径，误报比漏报更伤口碑。
+- **只读到底**：不提供 `--fix` 自动修复。体检报告负责指出问题，改不改、怎么改由你决定。
+- **中文优先**：国产 Agent（DSH / Kimi / TRAE / CodeBuddy）和个人 Agent 的记忆、任务、通道问题，是现有英文工具不查的盲区。
+
+## 开发
+
+```bash
+npm test    # 7 组测试：干净环境、安全/配置/个人病灶、权限、渲染、空环境
+```
+
+零运行时依赖，Node ≥ 18。
+
+## 路线图
+
+- [ ] 技能试装间：把陌生 skill 放进隔离目录试运行，记录它实际读了什么、连了什么
+- [ ] 会话日志回测：哪些指令规则在真实会话里被反复违反
+- [ ] 更多适配器：Qwen Code、通义灵码、豆包工作、千问办公
+- [ ] 体检卡 PNG 导出与 README 徽章
+
+## License
+
+MIT

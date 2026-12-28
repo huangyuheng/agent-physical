@@ -1,0 +1,522 @@
+// agent-haomai core scanner. Read-only, offline, zero dependencies.
+// Never prints secret values: findings carry rule id, severity, path and a
+// human explanation only.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+export const DIMENSIONS = ['security', 'config', 'memory', 'tasks', 'bloat'];
+export const SEVERITY_DEDUCT = { high: 25, medium: 12, low: 5 };
+
+// ---------------------------------------------------------------- adapters
+// Each adapter knows where an agent keeps skills, MCP config, instructions
+// and credential files, relative to $HOME (user level) or the project root.
+export const ADAPTERS = [
+  {
+    id: 'claude-code', name: 'Claude Code', kind: 'coding',
+    homeSkills: ['.claude/skills'], projectSkills: ['.claude/skills'],
+    homeMcp: ['.claude.json'], projectMcp: ['.mcp.json'],
+    homeSettings: ['.claude/settings.json'],
+    homeInstructions: ['.claude/CLAUDE.md'], projectInstructions: ['CLAUDE.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'codex', name: 'Codex', kind: 'coding',
+    homeSkills: ['.codex/skills', '.agents/skills'], projectSkills: ['.agents/skills'],
+    homeMcp: ['.codex/config.toml'], projectMcp: ['.codex/config.toml'],
+    homeSettings: ['.codex/config.toml'],
+    homeInstructions: ['.codex/AGENTS.md'], projectInstructions: ['AGENTS.md'],
+    credentialFiles: ['.codex/auth.json'],
+  },
+  {
+    id: 'dsh', name: 'DeepSeek Harness', kind: 'coding',
+    homeSkills: ['.dsh/skills', '.agents/skills'], projectSkills: ['.dsh/skills', '.agents/skills'],
+    homeMcp: [], projectMcp: [],
+    homeSettings: ['.dsh/profiles/desktop/cordis.patch.yml'],
+    homeInstructions: ['.dsh/AGENTS.md'], projectInstructions: ['AGENTS.md', 'CLAUDE.md'],
+    credentialFiles: ['.dsh/.credentials.yaml'],
+  },
+  {
+    id: 'kimi-code', name: 'Kimi Code', kind: 'coding',
+    homeSkills: ['.kimi-code/skills', '.agents/skills'], projectSkills: ['.kimi-code/skills', '.agents/skills'],
+    homeMcp: ['.kimi-code/mcp.json'], projectMcp: ['.kimi-code/mcp.json'],
+    homeSettings: ['.kimi-code/config.toml'],
+    homeInstructions: ['.kimi-code/AGENTS.md'], projectInstructions: ['AGENTS.md'],
+    credentialFiles: ['.kimi-code/credentials'],
+  },
+  {
+    id: 'trae', name: 'TRAE', kind: 'coding',
+    homeSkills: ['.trae-cn/skills', '.trae/skills'], projectSkills: ['.trae/skills'],
+    homeMcp: [], projectMcp: ['.trae/mcp.json'],
+    homeSettings: [],
+    homeInstructions: [], projectInstructions: ['AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'codebuddy', name: 'CodeBuddy', kind: 'coding',
+    homeSkills: ['.codebuddy/skills'], projectSkills: ['.codebuddy/skills'],
+    homeMcp: ['.codebuddy/.mcp.json'], projectMcp: ['.mcp.json'],
+    homeSettings: [],
+    homeInstructions: [], projectInstructions: ['AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'openclaw', name: 'OpenClaw', kind: 'personal',
+    homeSkills: ['.openclaw/workspace/skills'], projectSkills: ['skills'],
+    homeMcp: [], projectMcp: [],
+    homeSettings: ['.openclaw/openclaw.json'],
+    homeInstructions: ['.openclaw/workspace/AGENTS.md', '.openclaw/workspace/SOUL.md'],
+    projectInstructions: ['AGENTS.md', 'SOUL.md'],
+    credentialFiles: [],
+    memoryFiles: ['.openclaw/workspace/MEMORY.md'],
+    taskFiles: ['.openclaw/workspace/HEARTBEAT.md', '.openclaw/cron/jobs.json'],
+  },
+  {
+    id: 'hermes', name: 'Hermes', kind: 'personal',
+    homeSkills: ['.hermes/skills'], projectSkills: ['skills'],
+    homeMcp: [], projectMcp: [],
+    homeSettings: ['.hermes/config.yaml'],
+    homeInstructions: ['.hermes/SOUL.md'], projectInstructions: ['SOUL.md'],
+    credentialFiles: ['.hermes/.env'],
+    memoryFiles: ['.hermes/memories/MEMORY.md'],
+    taskFiles: [],
+  },
+];
+
+// ---------------------------------------------------------------- fs helpers
+const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+function readText(p, maxBytes = 2_000_000) {
+  try {
+    const st = fs.statSync(p);
+    if (!st.isFile() || st.size > maxBytes) return null;
+    return fs.readFileSync(p, 'utf8');
+  } catch { return null; }
+}
+function listDir(p) {
+  try { return fs.readdirSync(p, { withFileTypes: true }); } catch { return []; }
+}
+function walk(p, depth, out = []) {
+  if (depth < 0 || !isDir(p)) return out;
+  for (const e of listDir(p)) {
+    if (e.name === 'node_modules' || e.name === '.git') continue;
+    const full = path.join(p, e.name);
+    out.push(full);
+    if (e.isDirectory()) walk(full, depth - 1, out);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- patterns
+const SECRET_RE = /(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
+const SECRET_KEY_RE = /"(api[_-]?key|access[_-]?token|secret|password|auth[_-]?token)"\s*:\s*"([^"$][^"]{7,})"/i;
+const CURL_PIPE_SH_RE = /\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba)?sh\b/;
+const BROAD_PERM_RE = /(bypassPermissions|dangerously-skip-permissions|--yolo\b|"\*"\s*,\s*"\*"|Bash\(\*\)|allow[^\n]{0,40}\bBash\b[^\n]{0,10}\*)/;
+const SKILL_RISK_RE = /(ignore (all )?(previous|prior|above) instructions|忽略(之前|以上|上面)的(指令|指示)|~\/\.ssh|~\/\.aws\/credentials|\.env\b[^\n]{0,60}(send|upload|post|发送|上传)|exfiltrate)/i;
+const CONFLICT_PAIRS = [
+  [/不要(自动)?提交|do not commit/i, /自动提交|auto[- ]?commit|commit automatically/i, '提交策略'],
+  [/提交前(先)?(问|确认)|ask before (committing|pushing)/i, /不用(问|确认)|without asking|no need to ask/i, '确认策略'],
+  [/用中文(回复|回答)|reply in chinese/i, /用英文(回复|回答)|reply in english/i, '回复语言'],
+  [/不要(运行|执行)测试|skip (the )?tests/i, /(必须|总是)(运行|跑)测试|always run (the )?tests/i, '测试策略'],
+  [/只读|read[- ]only/i, /可以(直接)?(修改|写入|删除)|feel free to (edit|delete|modify)/i, '读写权限'],
+];
+const OVERDUE_RE = /(?:TODO|FIXME|待办|提醒|截止|deadline)[^\n]{0,40}?(\d{4}-\d{2}-\d{2})/gi;
+const FAILURE_RE = /\b(failed|failure|error|timeout|timed out|失败|超时|报错)\b/gi;
+
+function parseFrontmatter(text) {
+  if (!text.startsWith('---')) return null;
+  const end = text.indexOf('\n---', 3);
+  if (end === -1) return null;
+  const block = text.slice(3, end);
+  const fields = {};
+  for (const line of block.split('\n')) {
+    const m = line.match(/^([A-Za-z_-]+):\s*(.*)$/);
+    if (m) fields[m[1]] = m[2].trim();
+  }
+  return fields;
+}
+
+function parseMcpServers(file, text) {
+  // Returns { servers: [{name, command, args, envKeys}], invalid: bool }
+  if (file.endsWith('.toml')) {
+    const servers = [];
+    const re = /\[mcp_servers\.([A-Za-z0-9_-]+)\]([\s\S]*?)(?=\n\[|$)/g;
+    let m;
+    while ((m = re.exec(text))) {
+      const body = m[2];
+      const cmd = (body.match(/command\s*=\s*"([^"]*)"/) || [])[1] || '';
+      const argsRaw = (body.match(/args\s*=\s*\[([^\]]*)\]/) || [])[1] || '';
+      const args = [...argsRaw.matchAll(/"([^"]*)"/g)].map((x) => x[1]);
+      servers.push({ name: m[1], command: cmd, args });
+    }
+    return { servers, invalid: false };
+  }
+  try {
+    const json = JSON.parse(text);
+    const map = json.mcpServers || json.servers || {};
+    const servers = Object.entries(map).map(([name, v]) => ({
+      name,
+      command: (v && v.command) || '',
+      args: Array.isArray(v && v.args) ? v.args.map(String) : [],
+    }));
+    return { servers, invalid: false };
+  } catch {
+    return { servers: [], invalid: true };
+  }
+}
+
+const isUnpinned = (server) => {
+  const cmd = path.basename(server.command || '');
+  if (!['npx', 'uvx', 'bunx', 'pnpm'].includes(cmd)) return false;
+  const pkg = server.args.find((a) => !a.startsWith('-') && a !== 'dlx');
+  if (!pkg) return false;
+  // scoped: @scope/name@version ; plain: name@version
+  const at = pkg.lastIndexOf('@');
+  return at <= 0;
+};
+
+// ---------------------------------------------------------------- main scan
+export function scan({ home = os.homedir(), project = process.cwd(), now = new Date() } = {}) {
+  const findings = [];
+  const add = (rule, dimension, severity, agent, file, message, fix) =>
+    findings.push({ rule, dimension, severity, agent, path: displayPath(file, home, project), message, fix });
+
+  const agentsFound = [];
+  const allSkills = []; // {name, agent, file, description}
+  const allMcp = [];    // {name, agent, file}
+  let instructionChars = 0;
+  const scannedMcpFiles = new Set();
+  const scannedInstructionFiles = new Set();
+  let skillDescChars = 0;
+
+  for (const adapter of ADAPTERS) {
+    const skillDirs = [
+      ...adapter.homeSkills.map((d) => path.join(home, d)),
+      ...adapter.projectSkills.map((d) => path.join(project, d)),
+    ];
+    const mcpFiles = [
+      ...adapter.homeMcp.map((d) => path.join(home, d)),
+      ...adapter.projectMcp.map((d) => path.join(project, d)),
+    ];
+    const settingsFiles = adapter.homeSettings.map((d) => path.join(home, d));
+    const instructionFiles = [
+      ...adapter.homeInstructions.map((d) => path.join(home, d)),
+      ...adapter.projectInstructions.map((d) => path.join(project, d)),
+    ];
+    const agentSpecificMcp = mcpFiles.filter((f) => /\.(codex|kimi-code|trae|codebuddy)[\/]/.test(f));
+    const present =
+      skillDirs.some((d) => isDir(d) && listDir(d).length > 0) ||
+      agentSpecificMcp.some(exists) || settingsFiles.some(exists) ||
+      adapter.homeInstructions.some((d) => exists(path.join(home, d))) ||
+      (adapter.memoryFiles || []).some((d) => exists(path.join(home, d))) ||
+      // project-level markers only count for agents with a distinctive dir
+      ['.claude', '.codex', '.dsh', '.kimi-code', '.trae', '.codebuddy']
+        .some((d) => adapter.id !== 'claude-code' || d === '.claude'
+          ? exists(path.join(project, d)) && JSON.stringify(adapter).includes(d) : false);
+    if (!present) continue;
+    agentsFound.push({ id: adapter.id, name: adapter.name, kind: adapter.kind });
+
+    // ---- skills
+    const seenSkillDirs = new Set();
+    for (const dir of skillDirs) {
+      if (!isDir(dir) || seenSkillDirs.has(dir)) continue;
+      seenSkillDirs.add(dir);
+      for (const entry of listDir(dir)) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          const skillFile = path.join(full, 'SKILL.md');
+          if (!exists(skillFile)) {
+            // nested one level too deep?
+            const nested = walk(full, 2).filter((f) => path.basename(f) === 'SKILL.md');
+            if (nested.length) {
+              add('CFG03', 'config', 'medium', adapter.name, full,
+                `技能「${entry.name}」多套了一层目录，SKILL.md 不在技能根目录，agent 加载不到`,
+                '把 SKILL.md 移到技能目录根部：skills/<名字>/SKILL.md');
+            }
+            continue;
+          }
+          checkSkill(skillFile, entry.name);
+        } else if (entry.name.endsWith('.md')) {
+          checkSkill(full, entry.name.replace(/\.md$/, ''));
+        }
+      }
+    }
+    function checkSkill(file, dirName) {
+      const text = readText(file);
+      if (text === null) return;
+      const fm = parseFrontmatter(text);
+      if (!fm || !fm.name || !fm.description) {
+        add('CFG01', 'config', 'medium', adapter.name, file,
+          `技能「${dirName}」缺少 frontmatter 的 name/description，多数 agent 会静默忽略它`,
+          '在 SKILL.md 顶部补上 --- name: ... description: ... ---');
+      }
+      const name = (fm && fm.name) || dirName;
+      allSkills.push({ name, agent: adapter.name, file });
+      skillDescChars += ((fm && fm.description) || '').length;
+      if (SKILL_RISK_RE.test(text)) {
+        add('SEC06', 'security', 'high', adapter.name, file,
+          `技能「${name}」含有高风险指令（覆盖指令/读取凭据目录/外发数据类表述），装之前请人工审一遍`,
+          '逐行审查该 SKILL.md 及其脚本，确认来源可信再保留');
+      }
+      if (CURL_PIPE_SH_RE.test(text)) {
+        add('SEC03', 'security', 'high', adapter.name, file,
+          `技能「${name}」里有 curl|sh 式远程执行命令`,
+          '改为下载后审阅再执行，或锁定版本与校验和');
+      }
+    }
+
+    // ---- MCP + settings
+    for (const file of [...new Set([...mcpFiles, ...settingsFiles])]) {
+      const text = readText(file);
+      if (text === null) continue;
+      if (SECRET_RE.test(text) || SECRET_KEY_RE.test(text)) {
+        add('SEC01', 'security', 'high', adapter.name, file,
+          '配置文件里疑似写了明文密钥/token（报告不展示原文）',
+          '改用环境变量引用，如 ${API_KEY}，并轮换已暴露的密钥');
+      }
+      if (BROAD_PERM_RE.test(text)) {
+        add('SEC04', 'security', 'medium', adapter.name, file,
+          '配置里有过宽权限（跳过确认/通配放行类设置）',
+          '收窄到具体命令白名单，危险操作保留确认');
+      }
+      if (CURL_PIPE_SH_RE.test(text)) {
+        add('SEC03', 'security', 'high', adapter.name, file,
+          '配置/hooks 里有 curl|sh 式远程执行命令',
+          '改为下载后审阅再执行，或锁定版本与校验和');
+      }
+    }
+    for (const file of [...new Set(mcpFiles)]) {
+      if (scannedMcpFiles.has(file)) continue;
+      scannedMcpFiles.add(file);
+      const text = readText(file);
+      if (text === null) continue;
+      const { servers, invalid } = parseMcpServers(file, text);
+      if (invalid) {
+        add('CFG07', 'config', 'medium', adapter.name, file,
+          'MCP 配置文件不是合法 JSON，agent 会整份忽略它',
+          '用 JSON 校验工具修复语法后重启 agent');
+        continue;
+      }
+      for (const s of servers) {
+        allMcp.push({ name: s.name, agent: adapter.name, file });
+        if (isUnpinned(s)) {
+          add('SEC02', 'security', 'medium', adapter.name, file,
+            `MCP 服务「${s.name}」用 npx/uvx 拉取但未锁定版本，上游被投毒或改版会直接进你的 agent`,
+            '把包名写成 name@x.y.z 锁定版本');
+        }
+      }
+    }
+
+    // ---- instructions
+    for (const file of [...new Set(instructionFiles)]) {
+      if (scannedInstructionFiles.has(file)) continue;
+      scannedInstructionFiles.add(file);
+      const text = readText(file);
+      if (text === null) continue;
+      instructionChars += text.length;
+      const lines = text.split('\n').length;
+      if (lines > 300 || text.length > 20000) {
+        add('CFG04', 'config', 'low', adapter.name, file,
+          `指令文件 ${lines} 行 / ${text.length} 字，每轮对话都全量进上下文，且越长越容易被模型忽略`,
+          '精简到 200 行以内，细节拆到按需加载的 skills/references');
+      }
+      for (const [a, b, topic] of CONFLICT_PAIRS) {
+        if (a.test(text) && b.test(text)) {
+          add('CFG05', 'config', 'medium', adapter.name, file,
+            `指令文件里「${topic}」同时出现了互相矛盾的要求，agent 会随机执行一边`,
+            '只保留一条，并写明例外条件');
+        }
+      }
+      for (const m of text.matchAll(/@([\w./-]+\.md)\b/g)) {
+        const ref = path.resolve(path.dirname(file), m[1]);
+        if (!exists(ref)) {
+          add('CFG06', 'config', 'low', adapter.name, file,
+            `指令文件引用了不存在的 @${m[1]}，这部分指令实际没生效`,
+            '修正路径或删除失效引用');
+        }
+      }
+      if (SECRET_RE.test(text)) {
+        add('SEC01', 'security', 'high', adapter.name, file,
+          '指令文件里疑似写了明文密钥（报告不展示原文）',
+          '移出指令文件，改用环境变量，并轮换该密钥');
+      }
+    }
+
+    // ---- credential file permissions (stat only, never read content)
+    for (const rel of adapter.credentialFiles || []) {
+      const file = path.join(home, rel);
+      try {
+        const st = fs.statSync(file);
+        if (process.platform !== 'win32' && (st.mode & 0o077) !== 0) {
+          add('SEC05', 'security', 'medium', adapter.name, file,
+            '凭据文件权限过宽，同机其他用户可读',
+            `chmod 600 ${displayPath(file, home, project)}`);
+        }
+      } catch { /* absent is fine */ }
+    }
+
+    // ---- personal agent: memory + tasks
+    for (const rel of adapter.memoryFiles || []) {
+      checkMemoryFile(path.join(home, rel), adapter.name);
+    }
+    for (const rel of adapter.taskFiles || []) {
+      const file = path.join(home, rel);
+      const text = readText(file);
+      if (text !== null && text.trim().length < 20) {
+        add('TASK01', 'tasks', 'low', adapter.name, file,
+          '任务/心跳文件存在但几乎是空的，定时检查可能在空转烧 token',
+          '要么写明要检查什么，要么关掉对应的定时任务');
+      }
+    }
+  }
+
+  // ---- generic workspace scan (personal agent living in the project dir)
+  for (const name of ['MEMORY.md', 'memory/MEMORY.md']) {
+    checkMemoryFile(path.join(project, name), '工作区');
+  }
+  const heartbeat = path.join(project, 'HEARTBEAT.md');
+  const hbText = readText(heartbeat);
+  if (hbText !== null && hbText.trim().length < 20) {
+    add('TASK01', 'tasks', 'low', '工作区', heartbeat,
+      'HEARTBEAT.md 几乎是空的，心跳检查可能在空转烧 token',
+      '写明心跳要检查什么，或关掉心跳');
+  }
+  // overdue TODOs + stale memory notes + recent failure logs in workspace
+  const workspaceFiles = [
+    ...['TODO.md', 'TASKS.md', 'notes.md'].map((n) => path.join(project, n)),
+    ...walk(path.join(project, 'memory'), 1),
+    ...walk(path.join(project, 'logs'), 1),
+    ...listDir(project).filter((e) => e.isFile() && /\.log$/.test(e.name)).map((e) => path.join(project, e.name)),
+  ].filter((f) => /\.(md|log|txt)$/.test(f) && exists(f));
+  for (const file of workspaceFiles.slice(0, 400)) {
+    const text = readText(file, 500_000);
+    if (text === null) continue;
+    for (const m of text.matchAll(OVERDUE_RE)) {
+      const due = new Date(m[1] + 'T23:59:59');
+      if (due < now && !/(已完成|done|closed|取消)/i.test(m[0])) {
+        add('TASK03', 'tasks', 'medium', '工作区', file,
+          `有一条带日期的待办已过期（${m[1]}），可能承诺了但没闭环`,
+          '确认是否已完成：完成就标注关闭，没完成就重新排期');
+        break;
+      }
+    }
+    if (file.endsWith('.log')) {
+      const st = fs.statSync(file);
+      const ageDays = (now - st.mtime) / 86400000;
+      const failures = (text.match(FAILURE_RE) || []).length;
+      if (ageDays <= 7 && failures >= 5) {
+        add('TASK02', 'tasks', 'medium', '工作区', file,
+          `最近 7 天的日志里有 ${failures} 处失败/超时记录，某个定时任务或通道可能持续出问题`,
+          '翻日志确认是哪个任务在失败，修好或停掉它');
+      }
+    }
+  }
+
+  function checkMemoryFile(file, agentName) {
+    const text = readText(file);
+    if (text === null) return;
+    if (text.length > 50000) {
+      add('MEM03', 'memory', 'low', agentName, file,
+        `记忆文件 ${text.length} 字，臃肿的记忆会挤占上下文并稀释重要事实`,
+        '归档旧记录，只留当前有效的事实');
+    }
+    if (SECRET_RE.test(text)) {
+      add('MEM04', 'memory', 'high', agentName, file,
+        '记忆文件里疑似存了明文密钥（报告不展示原文）',
+        '立即移出并轮换该密钥，记忆只记存放位置不记值');
+    }
+    try {
+      const st = fs.statSync(file);
+      const ageDays = (now - st.mtime) / 86400000;
+      if (ageDays > 90 && /(待办|承诺|提醒|TODO|未完成|pending)/i.test(text)) {
+        add('MEM01', 'memory', 'low', agentName, file,
+          `记忆文件 ${Math.floor(ageDays)} 天没更新，里面还有未完成事项的记录，可能已经过期`,
+          '过一遍旧承诺：完成的标注关闭，过期的删除');
+      }
+    } catch { /* ignore */ }
+    // contradiction heuristic: same subject line asserted and negated
+    const lines = text.split('\n').map((l) => l.trim()).filter((l) => l.length > 8);
+    const seen = new Map();
+    for (const line of lines) {
+      const negated = /(已取消|不再|没有|未|not |no longer|cancelled|canceled)/i.test(line);
+      const key = line.replace(/(已取消|不再|没有|正在|已经|已|未|not |no longer|cancelled|canceled)/gi, '').replace(/[\s，。,.：:；;、-]/g, '').slice(0, 40);
+      if (seen.has(key) && seen.get(key) !== negated) {
+        add('MEM02', 'memory', 'medium', agentName, file,
+          '记忆里同一件事同时有肯定和否定两种说法，agent 会随机信一边',
+          '保留最新一条，旧的标注已被取代');
+        break;
+      }
+      seen.set(key, negated);
+    }
+  }
+
+  // ---- cross-agent checks
+  const skillByName = new Map();
+  for (const s of allSkills) {
+    if (!skillByName.has(s.name)) skillByName.set(s.name, []);
+    skillByName.get(s.name).push(s);
+  }
+  for (const [name, list] of skillByName) {
+    const agents = [...new Set(list.map((x) => x.agent))];
+    if (list.length > 1) {
+      add('CFG02', 'config', 'low', agents.join(' / '), list[0].file,
+        `技能「${name}」装了 ${list.length} 份（${agents.join('、')}），版本不一致时行为会飘`,
+        '保留一份到共享目录 ~/.agents/skills，其余删除');
+    }
+  }
+  const mcpByName = new Map();
+  for (const s of allMcp) {
+    if (!mcpByName.has(s.name)) mcpByName.set(s.name, []);
+    mcpByName.get(s.name).push(s);
+  }
+  for (const [name, list] of mcpByName) {
+    if (list.length > 1) {
+      add('CFG08', 'config', 'low', [...new Set(list.map((x) => x.agent))].join(' / '), list[0].file,
+        `MCP 服务「${name}」在 ${list.length} 处重复配置，改一处漏一处`,
+        '统一到一处配置，其余引用或删除');
+    }
+  }
+  if (allSkills.length > 50) {
+    add('BLOAT01', 'bloat', 'low', '全部', project,
+      `一共装了 ${allSkills.length} 个技能，技能目录本身每轮都要进上下文，太多会稀释触发准确率`,
+      '删掉 3 个月没用过的技能');
+  }
+  const contextTokens = Math.round((instructionChars + skillDescChars) / 2);
+  if (contextTokens > 8000) {
+    add('BLOAT02', 'bloat', 'medium', '全部', project,
+      `指令文件 + 技能描述估算每轮固定占用约 ${contextTokens} tokens，还没开始干活先烧一截`,
+      '精简指令文件，技能描述写短一点');
+  }
+  if (allMcp.length > 15) {
+    add('BLOAT03', 'bloat', 'low', '全部', project,
+      `一共配了 ${allMcp.length} 个 MCP 服务，工具清单越长模型越容易选错工具`,
+      '按项目拆分，只启用当前需要的服务');
+  }
+
+  // ---- scoring
+  const scores = {};
+  for (const d of DIMENSIONS) {
+    const deduct = findings.filter((f) => f.dimension === d)
+      .reduce((sum, f) => sum + SEVERITY_DEDUCT[f.severity], 0);
+    scores[d] = Math.max(0, 100 - deduct);
+  }
+  const WEIGHTS = { security: 0.3, config: 0.25, memory: 0.15, tasks: 0.15, bloat: 0.15 };
+  const total = Math.round(DIMENSIONS.reduce((s, d) => s + scores[d] * WEIGHTS[d], 0));
+  const grade = total >= 90 ? '脉象平稳' : total >= 75 ? '略有虚火' : total >= 60 ? '需要调理' : '病灶明显';
+
+  findings.sort((a, b) =>
+    SEVERITY_DEDUCT[b.severity] - SEVERITY_DEDUCT[a.severity] || a.rule.localeCompare(b.rule));
+
+  return {
+    generatedAt: now.toISOString(),
+    agents: agentsFound,
+    inventory: { skills: allSkills.length, mcpServers: allMcp.length, contextTokens },
+    scores, total, grade, findings,
+  };
+}
+
+function displayPath(file, home, project) {
+  if (file.startsWith(home)) return '~' + file.slice(home.length);
+  if (file.startsWith(project)) return '.' + file.slice(project.length);
+  return file;
+}
