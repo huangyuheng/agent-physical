@@ -1,4 +1,4 @@
-// agent-haomai core scanner. Read-only, offline, zero dependencies.
+// agent-checkup core scanner. Read-only, offline, zero dependencies.
 // Never prints secret values: findings carry rule id, severity, path and a
 // human explanation only.
 import fs from 'node:fs';
@@ -502,7 +502,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
   }
   const WEIGHTS = { security: 0.3, config: 0.25, memory: 0.15, tasks: 0.15, bloat: 0.15 };
   const total = Math.round(DIMENSIONS.reduce((s, d) => s + scores[d] * WEIGHTS[d], 0));
-  const grade = total >= 90 ? '脉象平稳' : total >= 75 ? '略有虚火' : total >= 60 ? '需要调理' : '病灶明显';
+  const grade = total >= 90 ? '总体健康' : total >= 75 ? '基本健康' : total >= 60 ? '需要关注' : '问题较多';
 
   findings.sort((a, b) =>
     SEVERITY_DEDUCT[b.severity] - SEVERITY_DEDUCT[a.severity] || a.rule.localeCompare(b.rule));

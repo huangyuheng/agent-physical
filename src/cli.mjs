@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agent-haomai CLI — 给所有 Agent 号脉
+// agent-checkup CLI — 给所有 Agent 体检
 import fs from 'node:fs';
 import path from 'node:path';
 import { scan } from './scan.mjs';
@@ -11,23 +11,23 @@ const opts = { project: process.cwd(), home: undefined, json: false, html: null,
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--json') opts.json = true;
-  else if (a === '--html') opts.html = args[++i] || 'haomai-report.html';
+  else if (a === '--html') opts.html = args[++i] || 'checkup-report.html';
   else if (a === '--home') opts.home = args[++i];
   else if (a === '--fail-on') opts.failOn = args[++i];
   else if (a === '-h' || a === '--help') { printHelp(); process.exit(0); }
-  else if (a === '-v' || a === '--version') { console.log('agent-haomai 0.1.0'); process.exit(0); }
+  else if (a === '-v' || a === '--version') { console.log('agent-checkup 0.1.0'); process.exit(0); }
   else if (!a.startsWith('-')) opts.project = path.resolve(a);
   else { console.error(`未知参数：${a}`); printHelp(); process.exit(2); }
 }
 
 function printHelp() {
-  console.log(`🩺 Agent 号脉 (agent-haomai) — 给所有 Agent 做一次只读体检
+  console.log(`Agent 体检 (agent-checkup) — 给所有 Agent 做一次只读体检
 
 用法：
-  npx agent-haomai [项目目录] [选项]
+  npx agent-checkup [项目目录] [选项]
 
 选项：
-  --html [文件]     额外生成一张可截图分享的 HTML 体检卡（默认 haomai-report.html）
+  --html [文件]     额外生成一张可截图分享的 HTML 体检卡（默认 checkup-report.html）
   --json            输出 JSON 报告（供 CI / 脚本消费）
   --home <目录>     指定用户目录（默认当前用户 $HOME，测试或多账号时用）
   --fail-on <级别>  发现 high|medium|low 及以上问题时以非零码退出（CI 门禁）

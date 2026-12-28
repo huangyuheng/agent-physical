@@ -7,7 +7,7 @@ import { scan } from '../src/scan.mjs';
 import { renderTerminal, renderHtml } from '../src/report.mjs';
 
 function fixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'haomai-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'checkup-'));
   const home = path.join(root, 'home');
   const project = path.join(root, 'project');
   fs.mkdirSync(home, { recursive: true });
@@ -20,7 +20,7 @@ const write = (file, content) => {
 };
 const rules = (r) => r.findings.map((f) => f.rule);
 
-test('干净环境：满分、无病灶', () => {
+test('干净环境：满分、无问题', () => {
   const { home, project } = fixture();
   write(path.join(home, '.claude/skills/good/SKILL.md'),
     '---\nname: good\ndescription: 一个规矩的技能\n---\n按步骤做事。\n');
@@ -31,7 +31,7 @@ test('干净环境：满分、无病灶', () => {
   assert.equal(r.agents[0].name, 'Claude Code');
 });
 
-test('安全病灶：明文密钥、未锁版本、curl|sh、过宽权限，且不泄露密钥原文', () => {
+test('安全问题：明文密钥、未锁版本、curl|sh、过宽权限，且不泄露密钥原文', () => {
   const { home, project } = fixture();
   const secret = 'sk-' + 'A'.repeat(32);
   write(path.join(project, '.mcp.json'), JSON.stringify({
@@ -56,7 +56,7 @@ test('安全病灶：明文密钥、未锁版本、curl|sh、过宽权限，且�
   assert.ok(!renderHtml(r).includes(secret));
 });
 
-test('配置病灶：技能缺 frontmatter、多套一层、重复技能、失效引用、指令矛盾、坏 JSON', () => {
+test('配置问题：技能缺 frontmatter、多套一层、重复技能、失效引用、指令矛盾、坏 JSON', () => {
   const { home, project } = fixture();
   write(path.join(home, '.claude/skills/broken/SKILL.md'), '# 没有 frontmatter\n');
   write(path.join(home, '.dsh/skills/nested/inner/SKILL.md'),
@@ -77,7 +77,7 @@ test('配置病灶：技能缺 frontmatter、多套一层、重复技能、失�
   assert.ok(names.includes('DeepSeek Harness') && names.includes('Kimi Code'));
 });
 
-test('个人 Agent 病灶：记忆矛盾、过期承诺、过期 TODO、日志失败、空心跳', () => {
+test('个人 Agent 问题：记忆矛盾、过期承诺、过期 TODO、日志失败、空心跳', () => {
   const { home, project } = fixture();
   write(path.join(project, 'MEMORY.md'),
     '# 记忆\n- 每日盯价任务正在运行，每天十点查价\n- 每日盯价任务不再运行，每天十点查价\n');
@@ -107,7 +107,7 @@ test('凭据文件权限过宽被检出（只 stat 不读内容）', { skip: pro
   assert.ok(!rules(r2).includes('SEC05'));
 });
 
-test('报告渲染：终端与 HTML 都含评分与病灶', () => {
+test('报告渲染：终端与 HTML 都含评分与问题', () => {
   const { home, project } = fixture();
   write(path.join(home, '.claude/skills/broken/SKILL.md'), '# x\n');
   const r = scan({ home, project });

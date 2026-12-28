@@ -1,4 +1,4 @@
-// Terminal + HTML report rendering for agent-haomai.
+// Terminal + HTML report rendering for agent-checkup.
 const DIM_LABEL = {
   security: '安全', config: '配置', memory: '记忆', tasks: '任务与通道', bloat: '臃肿',
 };
@@ -8,7 +8,7 @@ const SEV_ICON = { high: '🔴', medium: '🟠', low: '🟡' };
 export function renderTerminal(r) {
   const lines = [];
   lines.push('');
-  lines.push('🩺 Agent 号脉 — 体检报告');
+  lines.push('Agent 体检 — 体检报告');
   lines.push(`   ${new Date(r.generatedAt).toLocaleString('zh-CN')}`);
   lines.push('');
   if (r.agents.length === 0) {
@@ -27,14 +27,14 @@ export function renderTerminal(r) {
   }
   lines.push('');
   if (r.findings.length === 0) {
-    lines.push('   ✅ 没查出问题，脉象平稳。');
+    lines.push('   ✅ 没查出问题，总体健康。');
   } else {
     lines.push(`   查出 ${r.findings.length} 处问题（按严重程度排序）：`);
     lines.push('');
     for (const f of r.findings) {
       lines.push(`   ${SEV_ICON[f.severity]} [${f.rule}·${SEV_LABEL[f.severity]}] ${f.agent} — ${f.message}`);
       lines.push(`      位置：${f.path}`);
-      lines.push(`      调理：${f.fix}`);
+      lines.push(`      建议：${f.fix}`);
     }
   }
   lines.push('');
@@ -44,50 +44,107 @@ export function renderTerminal(r) {
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const scoreColor = (s) => (s >= 90 ? '#14B8A6' : s >= 75 ? '#F59E0B' : s >= 60 ? '#F97316' : '#EF4444');
+const SEV_COLOR = { high: '#EF4444', medium: '#F59E0B', low: '#EAB308' };
+const warnIcon = (color) => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>`;
 
 export function renderHtml(r) {
+  const date = new Date(r.generatedAt);
+  const dateStr = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+  const healthy = r.total >= 90;
+  const circ = 2 * Math.PI * 58;
+  const offset = (circ * (1 - r.total / 100)).toFixed(1);
   const dimRows = Object.entries(DIM_LABEL).map(([dim, label]) => {
     const score = r.scores[dim];
-    const color = score >= 90 ? '#2e9e5b' : score >= 75 ? '#d9a514' : score >= 60 ? '#e07b24' : '#d64545';
-    return `<div class="dim"><span class="dim-label">${label}</span><div class="bar"><div class="fill" style="width:${score}%;background:${color}"></div></div><span class="dim-score">${score}</span></div>`;
+    return `<div class="dim"><div class="dim-head"><span>${label}</span><b>${score}</b></div><div class="bar"><div class="fill" style="width:${score}%;background:${scoreColor(score)}"></div></div></div>`;
   }).join('');
+  const maxSev = r.findings.some((f) => f.severity === 'high') ? 'high'
+    : r.findings.some((f) => f.severity === 'medium') ? 'medium'
+    : r.findings.length ? 'low' : null;
+  const riskBadge = maxSev
+    ? `<span class="risk" style="color:${SEV_COLOR[maxSev]};background:${SEV_COLOR[maxSev]}14;border-color:${SEV_COLOR[maxSev]}40">${r.findings.length} 项 · ${SEV_LABEL[maxSev]}风险</span>`
+    : '<span class="risk ok-badge">无风险项</span>';
   const findingRows = r.findings.length === 0
-    ? '<p class="ok">✅ 没查出问题，脉象平稳。</p>'
+    ? '<div class="ok">未发现问题，你的 Agent 状态很好。</div>'
     : r.findings.map((f) => `
-      <div class="finding sev-${f.severity}">
-        <div class="f-head">${SEV_ICON[f.severity]} <b>${esc(f.rule)}</b> · ${esc(f.agent)}</div>
-        <div class="f-msg">${esc(f.message)}</div>
-        <div class="f-meta">位置：<code>${esc(f.path)}</code></div>
-        <div class="f-meta">调理：${esc(f.fix)}</div>
+      <div class="finding">
+        ${warnIcon(SEV_COLOR[f.severity])}
+        <div>
+          <div class="f-msg">${esc(f.message)} <span class="f-tag">${esc(f.rule)} · ${esc(f.agent)}</span></div>
+          <div class="f-meta">${esc(f.fix)}</div>
+          <div class="f-path"><code>${esc(f.path)}</code></div>
+        </div>
       </div>`).join('');
   return `<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent 号脉 — 体检报告 ${r.total}/100</title>
+<title>Agent 体检报告 ${r.total}/100</title>
 <style>
-  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f1ea;color:#26221c;margin:0;padding:24px}
-  .card{max-width:760px;margin:0 auto;background:#fffdf8;border:1px solid #e3dccb;border-radius:16px;padding:28px 32px;box-shadow:0 4px 24px rgba(60,50,20,.08)}
-  h1{font-size:22px;margin:0 0 4px} .sub{color:#8a8171;font-size:13px;margin-bottom:20px}
-  .total{display:flex;align-items:baseline;gap:12px;margin:8px 0 18px}
-  .total .num{font-size:56px;font-weight:700;line-height:1} .total .grade{font-size:18px;color:#8a6d1f}
-  .dim{display:flex;align-items:center;gap:12px;margin:6px 0;font-size:14px}
-  .dim-label{width:84px} .bar{flex:1;height:10px;background:#eee7d6;border-radius:5px;overflow:hidden}
-  .fill{height:100%;border-radius:5px} .dim-score{width:32px;text-align:right;font-variant-numeric:tabular-nums}
-  .inventory{color:#6b6353;font-size:13px;margin:16px 0 4px}
-  h2{font-size:16px;margin:24px 0 10px}
-  .finding{border-left:4px solid #ccc;padding:10px 14px;margin:10px 0;background:#faf7ef;border-radius:0 8px 8px 0}
-  .sev-high{border-color:#d64545}.sev-medium{border-color:#e07b24}.sev-low{border-color:#d9a514}
-  .f-head{font-size:13px;color:#6b6353}.f-msg{margin:4px 0;font-size:15px}
-  .f-meta{font-size:13px;color:#6b6353} code{background:#f0ead9;padding:1px 5px;border-radius:4px}
-  .ok{color:#2e9e5b} footer{color:#a39a86;font-size:12px;margin-top:24px}
+  *{box-sizing:border-box}
+  body{font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#EDF2F6;color:#0F172A;margin:0;padding:36px 20px}
+  .card{max-width:820px;margin:0 auto;background:linear-gradient(160deg,#FFFFFF,#F4F8FB);border:1px solid #E2E8F0;border-radius:24px;padding:32px;box-shadow:0 32px 80px rgba(15,23,42,.12)}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#0F766E,#14B8A6);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(20,184,166,.35)}
+  .brand-name{font-size:17px;font-weight:700;letter-spacing:.5px}
+  .brand-sub{font-size:11px;color:#94A3B8;letter-spacing:2px;margin-top:1px}
+  .status{display:flex;align-items:center;gap:7px;background:#F0FDF9;border:1px solid #99F6E4;color:#0F766E;font-size:12px;padding:6px 12px;border-radius:99px}
+  .status.warn{background:#FFFBEB;border-color:#FDE68A;color:#B45309}
+  .dot{width:6px;height:6px;border-radius:50%;background:#14B8A6}
+  .status.warn .dot{background:#F59E0B}
+  .grid{display:grid;grid-template-columns:200px 1fr;gap:16px;margin-top:26px}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid #E8EEF4;border-radius:18px;padding:20px 22px;box-shadow:0 12px 32px rgba(15,23,42,.06)}
+  .score-panel{text-align:center;padding:22px 16px}
+  .inventory{font-size:12px;color:#64748B;margin-top:8px;line-height:1.7}
+  .panel-title{font-size:11px;letter-spacing:2.5px;color:#94A3B8;margin-bottom:14px}
+  .dim{margin:11px 0}
+  .dim-head{display:flex;justify-content:space-between;font-size:13px;color:#334155}
+  .dim-head b{color:#0F172A;font-variant-numeric:tabular-nums}
+  .bar{height:6px;background:#EEF2F7;border-radius:99px;margin-top:6px;overflow:hidden}
+  .fill{height:100%;border-radius:99px}
+  .findings{margin-top:16px}
+  .findings-head{display:flex;justify-content:space-between;align-items:center}
+  .findings-head .panel-title{margin-bottom:0}
+  .risk{font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid}
+  .ok-badge{color:#0F766E;background:#F0FDF9;border-color:#99F6E4}
+  .finding{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #F1F5F9}
+  .finding:last-child{border-bottom:none;padding-bottom:2px}
+  .f-msg{font-size:13.5px;line-height:1.55}
+  .f-tag{font-size:11px;color:#94A3B8;margin-left:4px}
+  .f-meta{font-size:12px;color:#94A3B8;margin-top:2px}
+  .f-path{margin-top:4px}
+  code{font-size:11px;color:#64748B;background:#F4F8FB;border:1px solid #E8EEF4;padding:2px 6px;border-radius:6px;word-break:break-all}
+  .ok{font-size:13.5px;color:#0F766E;padding:10px 0 2px}
+  footer{display:flex;justify-content:space-between;color:#94A3B8;font-size:11px;margin-top:20px;letter-spacing:1px}
 </style></head><body><div class="card">
-<h1>🩺 Agent 号脉 — 体检报告</h1>
-<div class="sub">${esc(new Date(r.generatedAt).toLocaleString('zh-CN'))} · 只读扫描 · 未联网 · 未展示密钥原文</div>
-<div class="total"><span class="num">${r.total}</span><span>/100</span><span class="grade">${esc(r.grade)}</span></div>
-${dimRows}
-<div class="inventory">检出 Agent：${esc(r.agents.map((a) => a.name).join('、') || '无')} · ${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP 服务 · 固定上下文约 ${r.inventory.contextTokens} tokens/轮</div>
-<h2>病灶清单（${r.findings.length}）</h2>
-${findingRows}
-<footer>由 agent-haomai 生成 · github.com/agent-haomai</footer>
+  <div class="top">
+    <div class="brand">
+      <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12L16 12h5"/></svg></div>
+      <div><div class="brand-name">Agent 体检</div><div class="brand-sub">HEALTH REPORT</div></div>
+    </div>
+    <div class="status${healthy ? '' : ' warn'}"><span class="dot"></span>${esc(r.grade)}</div>
+  </div>
+  <div class="grid">
+    <div class="panel score-panel">
+      <svg viewBox="0 0 140 140" style="width:132px;height:132px">
+        <defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2DD4BF"/><stop offset="1" stop-color="#0D9488"/></linearGradient></defs>
+        <circle cx="70" cy="70" r="58" fill="none" stroke="#E8EEF4" stroke-width="10"/>
+        <circle cx="70" cy="70" r="58" fill="none" stroke="url(#ring)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset}" transform="rotate(-90 70 70)"/>
+        <text x="70" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#0F172A">${r.total}</text>
+        <text x="70" y="96" text-anchor="middle" font-size="10" fill="#94A3B8" letter-spacing="2">/ 100</text>
+      </svg>
+      <div class="inventory">${esc(r.agents.map((a) => a.name).join(' · ') || '未检出 Agent')}<br>${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP · 约 ${r.inventory.contextTokens} tokens/轮</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">五维评分</div>
+      ${dimRows}
+    </div>
+  </div>
+  <div class="panel findings">
+    <div class="findings-head"><span class="panel-title">待处理问题</span>${riskBadge}</div>
+    ${findingRows}
+  </div>
+  <footer><span>只读扫描 · 未联网 · 不展示密钥 · agent-checkup</span><span>${dateStr}</span></footer>
 </div></body></html>`;
 }

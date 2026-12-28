@@ -1,22 +1,24 @@
-# 🩺 Agent 号脉 (agent-haomai)
+# Agent 体检 (agent-checkup)
 
-**一条命令，给你所有的 Agent 号脉。**
+**一条命令，给你所有的 Agent 体检。**
 
 你可能同时在用 Claude Code、Codex、DeepSeek Harness、Kimi Code 写代码，还有一个 OpenClaw / Hermes 在帮你管生活。技能装了一堆、MCP 配了一串、记忆文件越写越长、定时任务悄悄失败——这些问题平时没人告诉你。
 
-`agent-haomai` 只读扫描你本机所有 Agent 的配置、技能、记忆和任务，给出一张五维体检报告：**安全 · 配置 · 记忆 · 任务与通道 · 臃肿**，每处病灶都带证据路径和调理建议。
+`agent-checkup` 只读扫描你本机所有 Agent 的配置、技能、记忆和任务，给出一张五维体检报告：**安全 · 配置 · 记忆 · 任务与通道 · 臃肿**，每处问题都带证据路径和修复建议。
 
 > **隐私承诺**：只读扫描、不联网、不修改任何配置、不展示任何密钥原文。凭据文件只检查权限位，连内容都不读。零依赖，代码可逐行审计。
 
 [English README](README.en.md)
 
+![Agent 体检报告卡](docs/report-card.png)
+
 ## 快速开始
 
 ```bash
-npx agent-haomai              # 体检当前目录 + 本机所有 Agent
-npx agent-haomai --html       # 额外生成一张可截图分享的 HTML 体检卡
-npx agent-haomai --json       # JSON 输出，供 CI / 脚本消费
-npx agent-haomai --fail-on medium   # CI 门禁：有中级以上病灶就失败
+npx agent-checkup              # 体检当前目录 + 本机所有 Agent
+npx agent-checkup --html       # 额外生成一张可截图分享的 HTML 体检卡
+npx agent-checkup --json       # JSON 输出，供 CI / 脚本消费
+npx agent-checkup --fail-on medium   # CI 门禁：有中级以上问题就失败
 ```
 
 需要 Node.js ≥ 18。也可以克隆后直接跑：`node src/cli.mjs`。
@@ -50,21 +52,21 @@ npx agent-haomai --fail-on medium   # CI 门禁：有中级以上病灶就失败
 ## 示例输出
 
 ```
-🩺 Agent 号脉 — 体检报告
+Agent 体检 — 体检报告
    检出 Agent：Claude Code、DeepSeek Harness、Kimi Code
    家底：37 个技能 · 9 个 MCP 服务 · 固定上下文约 4200 tokens/轮
 
-   综合评分 78/100 — 略有虚火
+   综合评分 78/100 — 基本健康
    安全　　　　 ████████████████░░░░ 75
    配置　　　　 ██████████████░░░░░░ 64
    ...
 
    🟠 [SEC02·中] Claude Code — MCP 服务「demo」用 npx 拉取但未锁定版本
       位置：./.mcp.json
-      调理：把包名写成 name@x.y.z 锁定版本
+      建议：把包名写成 name@x.y.z 锁定版本
 ```
 
-仓库 `examples/` 里有一套带病灶的演示环境，可以直接跑：
+仓库 `examples/` 里有一套带问题的演示环境，可以直接跑：
 `node src/cli.mjs examples/demo-project --home examples/demo-home --html`
 
 ## 设计原则
@@ -76,7 +78,7 @@ npx agent-haomai --fail-on medium   # CI 门禁：有中级以上病灶就失败
 ## 开发
 
 ```bash
-npm test    # 7 组测试：干净环境、安全/配置/个人病灶、权限、渲染、空环境
+npm test    # 7 组测试：干净环境、安全/配置/个人问题、权限、渲染、空环境
 ```
 
 零运行时依赖，Node ≥ 18。

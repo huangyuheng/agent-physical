@@ -1,22 +1,24 @@
-# 🩺 Agent Haomai （号脉）
+# Agent Checkup
 
-**One command to take the pulse of all your AI agents.**
+**One command to give all your AI agents a health checkup.**
 
 You probably run several agents at once: Claude Code, Codex, DeepSeek Harness or Kimi Code for coding, plus a personal agent like OpenClaw or Hermes for life admin. Skills pile up, MCP servers multiply, memory files bloat, scheduled jobs fail silently — and nobody tells you.
 
-`agent-haomai` read-only scans every agent on your machine — config, skills, memory, tasks — and produces a five-dimension health report: **Security · Config · Memory · Tasks & Channels · Bloat**. Every finding comes with an evidence path and a concrete fix.
+`agent-checkup` read-only scans every agent on your machine — config, skills, memory, tasks — and produces a five-dimension health report: **Security · Config · Memory · Tasks & Channels · Bloat**. Every finding comes with an evidence path and a concrete fix.
 
 > **Privacy promise**: read-only, offline, never modifies config, never prints secret values. Credential files are only `stat`-ed for permissions, never read. Zero dependencies; audit the code line by line.
 
 [中文 README](README.md)
 
+![Agent Checkup report card](docs/report-card.png)
+
 ## Quick start
 
 ```bash
-npx agent-haomai                    # check current project + all local agents
-npx agent-haomai --html             # also emit a shareable HTML report card
-npx agent-haomai --json             # JSON output for CI / scripts
-npx agent-haomai --fail-on medium   # CI gate: fail on medium+ findings
+npx agent-checkup                    # check current project + all local agents
+npx agent-checkup --html             # also emit a shareable HTML report card
+npx agent-checkup --json             # JSON output for CI / scripts
+npx agent-checkup --fail-on medium   # CI gate: fail on medium+ findings
 ```
 
 Requires Node.js ≥ 18, or clone and run `node src/cli.mjs`.
