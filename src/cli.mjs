@@ -16,7 +16,7 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--home') opts.home = args[++i];
   else if (a === '--fail-on') opts.failOn = args[++i];
   else if (a === '-h' || a === '--help') { printHelp(); process.exit(0); }
-  else if (a === '-v' || a === '--version') { console.log('agent-physical 0.2.0'); process.exit(0); }
+  else if (a === '-v' || a === '--version') { console.log('agent-physical ' + JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version); process.exit(0); }
   else if (!a.startsWith('-')) opts.project = path.resolve(a);
   else { console.error(`未知参数：${a}`); printHelp(); process.exit(2); }
 }

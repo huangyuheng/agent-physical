@@ -55,6 +55,7 @@ export function renderTerminal(r) {
   lines.push(`   综合评分 ${r.total}/100 — ${r.grade}`);
   for (const [dim, label] of Object.entries(DIM_LABEL)) {
     const score = r.scores[dim];
+    if (score === null) { lines.push(`   ${label.padEnd(6, '　')} ${'░'.repeat(20)} N/A（无检测对象）`); continue; }
     const bar = '█'.repeat(Math.round(score / 5)) + '░'.repeat(20 - Math.round(score / 5));
     lines.push(`   ${label.padEnd(6, '　')} ${bar} ${score}`);
   }
@@ -71,7 +72,7 @@ export function renderTerminal(r) {
     }
   }
   lines.push('');
-  lines.push('   本报告只读生成：未联网、未修改任何配置、未展示任何密钥原文。');
+  lines.push('   本报告只读生成：扫描阶段不发起网络请求、未修改任何配置、未展示任何密钥原文。');
   lines.push('');
   return lines.join('\n');
 }
@@ -89,6 +90,7 @@ export function renderHtml(r) {
   const offset = (circ * (1 - r.total / 100)).toFixed(1);
   const dimRows = Object.entries(DIM_LABEL).map(([dim, label]) => {
     const score = r.scores[dim];
+    if (score === null) return `<div class="dim"><div class="dim-head"><span>${label}</span><b>N/A</b></div><div class="bar"></div></div>`;
     return `<div class="dim"><div class="dim-head"><span>${label}</span><b>${score}</b></div><div class="bar"><div class="fill" style="width:${score}%;background:${scoreColor(score)}"></div></div></div>`;
   }).join('');
   const maxSev = r.findings.some((f) => f.severity === 'high') ? 'high'
@@ -184,6 +186,6 @@ export function renderHtml(r) {
     <div class="findings-head"><span class="panel-title">待处理问题</span>${riskBadge}</div>
     ${findingRows}
   </div>
-  <footer><span>只读扫描 · 未联网 · 不展示密钥 · agent-checkup</span><span>${dateStr}</span></footer>
+  <footer><span>只读扫描 · 扫描不联网 · 不展示密钥 · agent-physical</span><span>${dateStr}</span></footer>
 </div></body></html>`;
 }

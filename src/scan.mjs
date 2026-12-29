@@ -127,7 +127,7 @@ const CONFLICT_PAIRS = [
   [/不要(自动)?提交|do not commit/i, /自动提交|auto[- ]?commit|commit automatically/i, '提交策略'],
   [/提交前(先)?(问|确认)|ask before (committing|pushing)/i, /不用(问|确认)|without asking|no need to ask/i, '确认策略'],
   [/用中文(回复|回答)|reply in chinese/i, /用英文(回复|回答)|reply in english/i, '回复语言'],
-  [/不要(运行|执行)测试|skip (the )?tests/i, /(必须|总是)(运行|跑)测试|always run (the )?tests/i, '测试策略'],
+  [/不要(运行|执行)测试|(?<!never )(?<!don't )(?<!do not )skip (the )?tests/i, /(必须|总是)(运行|跑)测试|always run (the )?tests|never skip (the )?tests/i, '测试策略'],
   [/只读|read[- ]only/i, /可以(直接)?(修改|写入|删除)|feel free to (edit|delete|modify)/i, '读写权限'],
 ];
 const OVERDUE_RE = /(?:TODO|FIXME|待办|提醒|截止|deadline)[^\n]{0,40}?(\d{4}-\d{2}-\d{2})/gi;
@@ -191,11 +191,11 @@ export function isUnpinned(server) {
   const isLocal = (a) => a.startsWith('.') || a.startsWith('/') || a.startsWith('file:');
   const pinnedSpec = (spec) => {
     if (!spec || isLocal(spec)) return true; // local path: nothing to pin
-    if (spec.includes('==')) return true; // uvx pkg==1.2.3
+    const exact = (v) => /^\d+\.\d+\.\d+([-.+][0-9A-Za-z-.]+)?$/.test(v);
+    if (spec.includes('==')) return exact(spec.split('==')[1]); // uvx pkg==1.2.3
     const at = spec.lastIndexOf('@');
     if (at <= 0) return false;
-    const ver = spec.slice(at + 1);
-    return !/^(latest|next|beta|alpha|\*|x|\^|~)/i.test(ver) && !/\.x$/i.test(ver);
+    return exact(spec.slice(at + 1));
   };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -216,13 +216,46 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     findings.push({ rule, dimension, severity, agent, path: displayPath(file, home, project), message, fix });
 
   const agentsFound = [];
+  let memoryChecked = false;
+  let tasksChecked = false;
   const context = []; // per-agent loaded/skipped context matrix
   const allSkills = []; // {name, agent, file, description}
   const allMcp = [];    // {name, agent, file}
-  let instructionChars = 0;
   const scannedMcpFiles = new Set();
   const scannedInstructionFiles = new Set();
-  let skillDescChars = 0;
+
+  function checkInstruction(file, text, agentName, ctxAdd) {
+    const lines = text.split('\n').length;
+    if (lines > 300 || text.length > 20000) {
+      add('CFG04', 'config', 'low', agentName, file,
+        `指令文件 ${lines} 行 / ${text.length} 字，每轮对话都全量进上下文，且越长越容易被模型忽略`,
+        '精简到 200 行以内，细节拆到按需加载的 skills/references');
+    }
+    for (const [a, b, topic] of CONFLICT_PAIRS) {
+      const clauses = text.split(/[。；;.!?\n]/);
+      const neg = clauses.some((c) => a.test(c));
+      const pos = clauses.some((c) => b.test(c) && !a.test(c));
+      if (neg && pos) {
+        add('CFG05', 'config', 'low', agentName, file,
+          `指令文件里「${topic}」疑似有互相矛盾的要求（启发式检测，需人工确认）`,
+          '只保留一条，并写明例外条件');
+      }
+    }
+    for (const m of text.matchAll(/@([\w./-]+\.md)\b/g)) {
+      const ref = path.resolve(path.dirname(file), m[1]);
+      if (!exists(ref)) {
+        add('CFG06', 'config', 'low', agentName, file,
+          `指令文件引用了不存在的 @${m[1]}，这部分指令实际没生效`,
+          '修正路径或删除失效引用');
+        if (ctxAdd) ctxAdd('instruction', `@${m[1]}`, ref, 0, 'skipped', '引用的文件不存在，没生效');
+      }
+    }
+    if (hasPlaintextSecret(text)) {
+      add('SEC01', 'security', 'high', agentName, file,
+        '指令文件里疑似写了明文密钥（报告不展示原文）',
+        '移出指令文件，改用环境变量，并轮换该密钥');
+    }
+  }
 
   for (const adapter of ADAPTERS) {
     const skillDirs = [
@@ -262,6 +295,10 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       seenSkillDirs.add(dir);
       for (const entry of listDir(dir)) {
         const full = path.join(dir, entry.name);
+        // System-managed skill containers (e.g. Codex ~/.codex/skills/.system
+        // with .codex-system-skills.marker) are not user misplacements.
+        if (entry.name === '.system' || entry.name.startsWith('.')) continue;
+        if (entry.isDirectory() && listDir(full).some((e) => e.name.endsWith('-system-skills.marker'))) continue;
         if (entry.isDirectory()) {
           const skillFile = path.join(full, 'SKILL.md');
           if (!exists(skillFile)) {
@@ -294,7 +331,6 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       let real = file; try { real = fs.realpathSync(file); } catch {}
       const hash = crypto.createHash('sha1').update(text).digest('hex');
       allSkills.push({ name, agent: adapter.name, file, real, hash });
-      skillDescChars += ((fm && fm.description) || '').length;
       if (!fm || !fm.name || !fm.description) {
         ctxAdd('skill', name, file, 0, 'skipped', '缺 frontmatter name/description，被静默忽略');
       } else {
@@ -368,39 +404,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       if (text === null) continue;
       ctxAdd('instruction', path.basename(file), file, estimateTokens(text));
       if (!firstScan) continue;
-      instructionChars += text.length;
-      const lines = text.split('\n').length;
-      if (lines > 300 || text.length > 20000) {
-        add('CFG04', 'config', 'low', adapter.name, file,
-          `指令文件 ${lines} 行 / ${text.length} 字，每轮对话都全量进上下文，且越长越容易被模型忽略`,
-          '精简到 200 行以内，细节拆到按需加载的 skills/references');
-      }
-      for (const [a, b, topic] of CONFLICT_PAIRS) {
-        // Clause-level: a clause matching the negated side (不要自动提交)
-        // does not also count as the positive side (自动提交).
-        const clauses = text.split(/[。；;\n]/);
-        const neg = clauses.some((c) => a.test(c));
-        const pos = clauses.some((c) => b.test(c) && !a.test(c));
-        if (neg && pos) {
-          add('CFG05', 'config', 'medium', adapter.name, file,
-            `指令文件里「${topic}」同时出现了互相矛盾的要求，agent 会随机执行一边`,
-            '只保留一条，并写明例外条件');
-        }
-      }
-      for (const m of text.matchAll(/@([\w./-]+\.md)\b/g)) {
-        const ref = path.resolve(path.dirname(file), m[1]);
-        if (!exists(ref)) {
-          add('CFG06', 'config', 'low', adapter.name, file,
-            `指令文件引用了不存在的 @${m[1]}，这部分指令实际没生效`,
-            '修正路径或删除失效引用');
-          ctxAdd('instruction', `@${m[1]}`, ref, 0, 'skipped', '引用的文件不存在，没生效');
-        }
-      }
-      if (SECRET_RE.test(text)) {
-        add('SEC01', 'security', 'high', adapter.name, file,
-          '指令文件里疑似写了明文密钥（报告不展示原文）',
-          '移出指令文件，改用环境变量，并轮换该密钥');
-      }
+      checkInstruction(file, text, adapter.name, ctxAdd);
     }
 
     // ---- credential file permissions (stat only, never read content)
@@ -426,6 +430,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     for (const rel of adapter.taskFiles || []) {
       const file = path.join(home, rel);
       const text = readText(file);
+      if (text !== null) tasksChecked = true;
       if (text !== null && text.trim().length < 20) {
         add('TASK01', 'tasks', 'low', adapter.name, file,
           '任务/心跳文件存在但几乎是空的，定时检查可能在空转烧 token',
@@ -450,7 +455,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       for (const { file, type } of projectFiles) {
         const text = readText(file);
         if (text === null) continue;
-        if (hasPlaintextSecret(text)) {
+        if (type === 'mcp' && hasPlaintextSecret(text)) {
           add('SEC01', 'security', 'high', '项目配置', file,
             '项目配置文件里疑似写了明文密钥/token（报告不展示原文）',
             '改用环境变量引用，如 ${API_KEY}，并轮换已暴露的密钥');
@@ -472,6 +477,8 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
           }
         } else {
           ctx.entries.push({ type, label: path.basename(file), path: displayPath(file, home, project), tokens: estimateTokens(text), status: 'loaded', reason: null });
+          checkInstruction(file, text, '项目配置', (t, label, f, tokens, status, reason) =>
+            ctx.entries.push({ type: t, label, path: displayPath(f, home, project), tokens, status, reason }));
         }
       }
     }
@@ -483,6 +490,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
   }
   const heartbeat = path.join(project, 'HEARTBEAT.md');
   const hbText = readText(heartbeat);
+  if (hbText !== null) tasksChecked = true;
   if (hbText !== null && hbText.trim().length < 20) {
     add('TASK01', 'tasks', 'low', '工作区', heartbeat,
       'HEARTBEAT.md 几乎是空的，心跳检查可能在空转烧 token',
@@ -495,6 +503,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     ...walk(path.join(project, 'logs'), 1),
     ...listDir(project).filter((e) => e.isFile() && /\.log$/.test(e.name)).map((e) => path.join(project, e.name)),
   ].filter((f) => /\.(md|log|txt)$/.test(f) && exists(f));
+  if (workspaceFiles.length) tasksChecked = true;
   for (const file of workspaceFiles.slice(0, 400)) {
     const text = readText(file, 500_000);
     if (text === null) continue;
@@ -526,12 +535,13 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
   function checkMemoryFile(file, agentName) {
     const text = readText(file);
     if (text === null) return;
+    memoryChecked = true;
     if (text.length > 50000) {
       add('MEM03', 'memory', 'low', agentName, file,
         `记忆文件 ${text.length} 字，臃肿的记忆会挤占上下文并稀释重要事实`,
         '归档旧记录，只留当前有效的事实');
     }
-    if (SECRET_RE.test(text)) {
+    if (hasPlaintextSecret(text)) {
       add('MEM04', 'memory', 'high', agentName, file,
         '记忆文件里疑似存了明文密钥（报告不展示原文）',
         '立即移出并轮换该密钥，记忆只记存放位置不记值');
@@ -630,8 +640,12 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     const deduct = Object.values(byRule).reduce((sum, v) => sum + Math.min(v, 30), 0);
     scores[d] = Math.max(0, 100 - deduct);
   }
+  if (!memoryChecked) scores.memory = null;
+  if (!tasksChecked) scores.tasks = null;
   const WEIGHTS = { security: 0.3, config: 0.25, memory: 0.15, tasks: 0.15, bloat: 0.15 };
-  const total = Math.round(DIMENSIONS.reduce((s, d) => s + scores[d] * WEIGHTS[d], 0));
+  const activeDims = DIMENSIONS.filter((d) => scores[d] !== null);
+  const weightSum = activeDims.reduce((s, d) => s + WEIGHTS[d], 0);
+  const total = Math.round(activeDims.reduce((s, d) => s + scores[d] * WEIGHTS[d], 0) / weightSum);
   const grade = total >= 90 ? '总体健康' : total >= 75 ? '基本健康' : total >= 60 ? '需要关注' : '问题较多';
 
   findings.sort((a, b) =>

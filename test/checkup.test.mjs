@@ -218,3 +218,56 @@ test('P1 密钥检测：YAML/TOML/env 格式与占位符白名单', async () => 
   assert.equal(hasPlaintextSecret('api_key: "your-api-key-here"'), false);
   assert.equal(hasPlaintextSecret('api_key: "${API_KEY}"'), false);
 });
+
+test('0.2.1 Codex .system 系统技能容器不误报', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.codex/skills/.system/.codex-system-skills.marker'), '');
+  write(path.join(home, '.codex/skills/.system/inner/SKILL.md'), '---\nname: sys\ndescription: d\n---\n');
+  write(path.join(home, '.codex/AGENTS.md'), '# codex\n');
+  const r = scan({ home, project });
+  assert.ok(!rules(r).includes('CFG03'), `不应报 CFG03，实际：${rules(r).join(',')}`);
+});
+
+test('0.2.1 项目兜底指令检查：CFG04/CFG05/CFG06/SEC01 全执行', () => {
+  const { home, project } = fixture();
+  write(path.join(project, 'CLAUDE.md'),
+    '不要自动提交。\n改完自动提交。\n@missing.md\napi_key: abcdefgh12345678\n' + '填充行。\n'.repeat(320));
+  const r = scan({ home, project });
+  for (const id of ['CFG04', 'CFG05', 'CFG06', 'SEC01']) {
+    assert.ok(rules(r).includes(id), `应检出 ${id}，实际：${rules(r).join(',')}`);
+  }
+});
+
+test('0.2.1 记忆文件密钥统一检测 MEM04', () => {
+  const { home, project } = fixture();
+  write(path.join(project, 'MEMORY.md'), '# 记忆\napi_key: abcdefgh12345678\n');
+  assert.ok(rules(scan({ home, project })).includes('MEM04'));
+});
+
+test('0.2.1 CFG05 英文句号切分与 Never skip tests 不误报', () => {
+  const a = fixture();
+  write(path.join(a.home, '.claude/skills/x/SKILL.md'), '---\nname: x\ndescription: d\n---\n');
+  write(path.join(a.project, 'CLAUDE.md'), 'Never skip tests. Always run tests.\n');
+  assert.ok(!rules(scan(a)).includes('CFG05'));
+  const b = fixture();
+  write(path.join(b.home, '.claude/skills/x/SKILL.md'), '---\nname: x\ndescription: d\n---\n');
+  write(path.join(b.project, 'CLAUDE.md'), 'Skip the tests. Always run tests.\n');
+  assert.ok(rules(scan(b)).includes('CFG05'));
+});
+
+test('0.2.1 MCP 严格版本：foo@1.2 与 pkg==latest 未锁定', async () => {
+  const { isUnpinned } = await import('../src/scan.mjs');
+  assert.equal(isUnpinned({ command: 'npx', args: ['foo@1.2'] }), true);
+  assert.equal(isUnpinned({ command: 'uvx', args: ['pkg==latest'] }), true);
+  assert.equal(isUnpinned({ command: 'uvx', args: ['pkg==1.2.3'] }), false);
+});
+
+test('0.2.1 无记忆/任务数据维度为 N/A 且权重重分配', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.claude/skills/good/SKILL.md'), '---\nname: good\ndescription: d\n---\n');
+  const r = scan({ home, project });
+  assert.equal(r.scores.memory, null);
+  assert.equal(r.scores.tasks, null);
+  assert.equal(r.total, 100);
+  assert.match(renderTerminal(r), /N\/A/);
+});
