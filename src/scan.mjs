@@ -400,7 +400,10 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       ...adapter.homeInstructions.map((d) => path.join(home, d)),
       ...adapter.projectInstructions.map((d) => path.join(project, d)),
     ];
+    const homeDirs = [...adapter.homeSkills, ...adapter.homeMcp, ...adapter.homeInstructions]
+      .map((d) => d.split('/').slice(0, d.startsWith('.config/') ? 2 : 1).join('/'));
     const present =
+      homeDirs.some((d) => isDir(path.join(home, d))) ||
       skillDirs.some((d) => isDir(d) && listDir(d).length > 0) ||
       mcpFiles.some((f) => exists(f) && !f.endsWith(`${path.sep}.mcp.json`)) ||
       settingsFiles.some(exists) ||

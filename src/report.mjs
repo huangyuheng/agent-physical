@@ -136,6 +136,8 @@ export function renderHtml(r) {
   .panel{background:#fff;border:1px solid #E8EEF4;border-radius:18px;padding:20px 22px;box-shadow:0 12px 32px rgba(15,23,42,.06)}
   .score-panel{text-align:center;padding:22px 16px}
   .inventory{font-size:12px;color:#64748B;margin-top:8px;line-height:1.7}
+  .agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .agent-chip{font-size:13px;font-weight:600;color:#0F766E;background:#F0FDF9;border:1px solid #99F6E4;padding:5px 12px;border-radius:99px}
   .panel-title{font-size:11px;letter-spacing:2.5px;color:#94A3B8;margin-bottom:14px}
   .dim{margin:11px 0}
   .dim-head{display:flex;justify-content:space-between;font-size:13px;color:#334155}
@@ -174,13 +176,14 @@ export function renderHtml(r) {
         <text x="70" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#0F172A">${r.total}</text>
         <text x="70" y="96" text-anchor="middle" font-size="10" fill="#94A3B8" letter-spacing="2">/ 100</text>
       </svg>
-      <div class="inventory">${esc(r.agents.map((a) => a.name).join(' · ') || '未检出 Agent')}<br>${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP · 单 Agent 固定上下文最高约 ${r.inventory.contextTokens} tokens/轮（下界）</div>
+      <div class="inventory">${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP<br>单 Agent 固定上下文最高约 ${r.inventory.contextTokens} tokens/轮（下界）</div>
     </div>
     <div class="panel">
       <div class="panel-title">五维评分</div>
       ${dimRows}
     </div>
   </div>
+  <div class="panel findings"><div class="panel-title">检出 ${r.agents.length} 个 Agent</div><div class="agents">${r.agents.length ? r.agents.map((a) => `<span class="agent-chip">${esc(a.name)}</span>`).join('') : '<span class="agent-chip">未检出 Agent</span>'}</div></div>
   ${ctxRows ? `<div class="panel findings"><div class="panel-title">上下文矩阵 · 每轮固定占用（估算）</div>${ctxRows}</div>` : ''}
   <div class="panel findings">
     <div class="findings-head"><span class="panel-title">待处理问题</span>${riskBadge}</div>
