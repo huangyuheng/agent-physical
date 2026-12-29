@@ -46,25 +46,25 @@ npx github:huangyuheng/agent-physical
 
 | Agent | Type | Checked |
 |---|---|---|
-| <img src="docs/icons/claude-code.svg" width="18" height="18" alt=""> Claude Code | coding | skills、`.mcp.json`、settings、CLAUDE.md |
-| <img src="docs/icons/codex.svg" width="18" height="18" alt=""> Codex | coding | skills、`config.toml`、AGENTS.md、credential permissions |
-| <img src="docs/icons/dsh.png" width="18" height="18" alt=""> DeepSeek Harness | coding | `.dsh/skills` nested dirs、AGENTS.md、credential permissions |
-| <img src="docs/icons/kimi-code.png" width="18" height="18" alt=""> Kimi Code | coding | skills、`mcp.json`、`config.toml` |
-| <img src="docs/icons/trae.png" width="18" height="18" alt=""> TRAE | coding | skills、`.trae/mcp.json` |
-| <img src="docs/icons/codebuddy.svg" width="18" height="18" alt=""> CodeBuddy | coding | skills、`.mcp.json` |
-| <img src="docs/icons/zcode.png" width="18" height="18" alt=""> ZCode | coding | skills、`cli/config.json` `mcp.servers`、AGENTS.md |
-| <img src="docs/icons/workbuddy.svg" width="18" height="18" alt=""> WorkBuddy | personal | skills、`mcp.json`、`models.json` permissions |
-| <img src="docs/icons/cursor.svg" width="18" height="18" alt=""> Cursor | coding | skills、`mcp.json`、AGENTS.md |
-| <img src="docs/icons/opencode.png" width="18" height="18" alt=""> OpenCode | coding | skills、`opencode.json(c)` `mcp`、AGENTS.md |
-| <img src="docs/icons/gemini.png" width="18" height="18" alt=""> Gemini CLI | coding | skills、`settings.json` `mcpServers`、GEMINI.md |
-| <img src="docs/icons/cline.svg" width="18" height="18" alt=""> Cline | coding | skills、`cline_mcp_settings.json`、`.clinerules` |
-| <img src="docs/icons/kilo.svg" width="18" height="18" alt=""> Kilo Code | coding | skills、`kilo.jsonc` `mcp`、AGENTS.md |
-| <img src="docs/icons/windsurf.svg" width="18" height="18" alt=""> Windsurf / Devin Desktop | coding | skills、`mcp_config.json`、global_rules |
-| <img src="docs/icons/goose.png" width="18" height="18" alt=""> Goose | coding | skills、`config.yaml` extensions、`.goosehints` |
-| <img src="docs/icons/copilot.svg" width="18" height="18" alt=""> GitHub Copilot | coding | `.github/skills`、`.vscode/mcp.json`、muse-instructions |
-| <img src="docs/icons/qoder.png" width="18" height="18" alt=""> Qoder | coding | skills、`settings.json` `mcpServers`、AGENTS.md |
-| <img src="docs/icons/openclaw.svg" width="18" height="18" alt=""> OpenClaw | personal | memory、HEARTBEAT、cron、SOUL/AGENTS |
-| <img src="docs/icons/hermes.png" width="18" height="18" alt=""> Hermes | personal | memory、skills、config、`.env` permissions |
+| <img src="docs/agent-icons/claude-code.svg" width="20" height="20" align="absmiddle" alt=""> Claude Code | coding | skills、`.mcp.json`、settings、CLAUDE.md |
+| <img src="docs/agent-icons/codex.svg" width="20" height="20" align="absmiddle" alt=""> Codex | coding | skills、`config.toml`、AGENTS.md、credential permissions |
+| <img src="docs/agent-icons/dsh.png" width="20" height="20" align="absmiddle" alt=""> DeepSeek Harness | coding | `.dsh/skills` nested dirs、AGENTS.md、credential permissions |
+| <img src="docs/agent-icons/kimi-code.png" width="20" height="20" align="absmiddle" alt=""> Kimi Code | coding | skills、`mcp.json`、`config.toml` |
+| <img src="docs/agent-icons/trae.png" width="20" height="20" align="absmiddle" alt=""> TRAE | coding | skills、`.trae/mcp.json` |
+| <img src="docs/agent-icons/codebuddy.svg" width="20" height="20" align="absmiddle" alt=""> CodeBuddy | coding | skills、`.mcp.json` |
+| <img src="docs/agent-icons/zcode.png" width="20" height="20" align="absmiddle" alt=""> ZCode | coding | skills、`cli/config.json` `mcp.servers`、AGENTS.md |
+| <img src="docs/agent-icons/workbuddy.svg" width="20" height="20" align="absmiddle" alt=""> WorkBuddy | personal | skills、`mcp.json`、`models.json` permissions |
+| <img src="docs/agent-icons/cursor.svg" width="20" height="20" align="absmiddle" alt=""> Cursor | coding | skills、`mcp.json`、AGENTS.md |
+| <img src="docs/agent-icons/opencode.png" width="20" height="20" align="absmiddle" alt=""> OpenCode | coding | skills、`opencode.json(c)` `mcp`、AGENTS.md |
+| <img src="docs/agent-icons/gemini.png" width="20" height="20" align="absmiddle" alt=""> Gemini CLI | coding | skills、`settings.json` `mcpServers`、GEMINI.md |
+| <img src="docs/agent-icons/cline.svg" width="20" height="20" align="absmiddle" alt=""> Cline | coding | skills、`cline_mcp_settings.json`、`.clinerules` |
+| <img src="docs/agent-icons/kilo.svg" width="20" height="20" align="absmiddle" alt=""> Kilo Code | coding | skills、`kilo.jsonc` `mcp`、AGENTS.md |
+| <img src="docs/agent-icons/windsurf.svg" width="20" height="20" align="absmiddle" alt=""> Windsurf / Devin Desktop | coding | skills、`mcp_config.json`、global_rules |
+| <img src="docs/agent-icons/goose.png" width="20" height="20" align="absmiddle" alt=""> Goose | coding | skills、`config.yaml` extensions、`.goosehints` |
+| <img src="docs/agent-icons/copilot.svg" width="20" height="20" align="absmiddle" alt=""> GitHub Copilot | coding | `.github/skills`、`.vscode/mcp.json`、muse-instructions |
+| <img src="docs/agent-icons/qoder.png" width="20" height="20" align="absmiddle" alt=""> Qoder | coding | skills、`settings.json` `mcpServers`、AGENTS.md |
+| <img src="docs/agent-icons/openclaw.svg" width="20" height="20" align="absmiddle" alt=""> OpenClaw | personal | memory、HEARTBEAT、cron、SOUL/AGENTS |
+| <img src="docs/agent-icons/hermes.png" width="20" height="20" align="absmiddle" alt=""> Hermes | personal | memory、skills、config、`.env` permissions |
 | Generic workspace | personal | `MEMORY.md`、`TODO.md`、`memory/`、`logs/` |
 
 ## What it checks (24 rules)
