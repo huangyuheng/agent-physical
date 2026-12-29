@@ -15,16 +15,16 @@
 ## 快速开始
 
 ```bash
-npx @huangyuhengx/agent-checkup              # 体检当前目录 + 本机所有 Agent
-npx @huangyuhengx/agent-checkup --html       # 额外生成一张可截图分享的 HTML 体检卡
-npx @huangyuhengx/agent-checkup --context    # 上下文/token 矩阵：每个 Agent 实际加载/跳过了什么
-npx @huangyuhengx/agent-checkup --json       # JSON 输出，供 CI / 脚本消费
-npx @huangyuhengx/agent-checkup --fail-on medium   # CI 门禁：有中级以上问题就失败
+npx agent-physical              # 体检当前目录 + 本机所有 Agent
+npx agent-physical --html       # 额外生成一张可截图分享的 HTML 体检卡
+npx agent-physical --context    # 上下文/token 矩阵：每个 Agent 实际加载/跳过了什么
+npx agent-physical --json       # JSON 输出，供 CI / 脚本消费
+npx agent-physical --fail-on medium   # CI 门禁：有中级以上问题就失败
 ```
 
 需要 Node.js ≥ 18，零依赖。也可以克隆后直接跑：`git clone https://github.com/huangyuheng/agent-checkup.git && cd agent-checkup && node src/cli.mjs .`
 
-> 注意：本项目在 npm 上是 `@huangyuhengx/agent-checkup`，与无连字符的 `agentcheckup` 不是同一个项目；我们主打国产 Agent（DeepSeek Harness、Kimi Code、TRAE、CodeBuddy）+ 个人 Agent 体检。
+> 注意：本项目在 npm 上是 `agent-physical`，与无连字符的 `agentcheckup` 不是同一个项目；我们主打国产 Agent（DeepSeek Harness、Kimi Code、TRAE、CodeBuddy）+ 个人 Agent 体检。
 
 ## 覆盖的 Agent
 
