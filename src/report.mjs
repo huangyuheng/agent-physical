@@ -174,7 +174,7 @@ export function renderHtml(r) {
         <text x="70" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#0F172A">${r.total}</text>
         <text x="70" y="96" text-anchor="middle" font-size="10" fill="#94A3B8" letter-spacing="2">/ 100</text>
       </svg>
-      <div class="inventory">${esc(r.agents.map((a) => a.name).join(' · ') || '未检出 Agent')}<br>${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP · 约 ${r.inventory.contextTokens} tokens/轮</div>
+      <div class="inventory">${esc(r.agents.map((a) => a.name).join(' · ') || '未检出 Agent')}<br>${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP · 单 Agent 固定上下文最高约 ${r.inventory.contextTokens} tokens/轮（下界）</div>
     </div>
     <div class="panel">
       <div class="panel-title">五维评分</div>

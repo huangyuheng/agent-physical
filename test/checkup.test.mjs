@@ -271,3 +271,33 @@ test('0.2.1 无记忆/任务数据维度为 N/A 且权重重分配', () => {
   assert.equal(r.total, 100);
   assert.match(renderTerminal(r), /N\/A/);
 });
+
+test('0.2.2 CFG05 语义一致不报、真矛盾报', () => {
+  const a = fixture();
+  write(path.join(a.home, '.claude/skills/x/SKILL.md'), '---\nname: x\ndescription: d\n---\n');
+  write(path.join(a.project, 'CLAUDE.md'), 'Ask before committing. Do not commit without asking.\n');
+  assert.ok(!rules(scan(a)).includes('CFG05'));
+  const b = fixture();
+  write(path.join(b.home, '.claude/skills/x/SKILL.md'), '---\nname: x\ndescription: d\n---\n');
+  write(path.join(b.project, 'CLAUDE.md'), 'Always ask before committing. Do not ask, just commit.\n');
+  assert.ok(rules(scan(b)).includes('CFG05'));
+});
+
+test('0.2.2 任务维度 N/A：只有 notes.md 不算有任务对象', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.claude/skills/good/SKILL.md'), '---\nname: good\ndescription: d\n---\n');
+  write(path.join(project, 'notes.md'), '随便记点东西\n');
+  assert.equal(scan({ home, project }).scores.tasks, null);
+  write(path.join(project, 'TODO.md'), 'TODO 以后再说\n');
+  assert.notEqual(scan({ home, project }).scores.tasks, null);
+});
+
+test('0.2.2 --agent 过滤与 --ignore 规则', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.claude/skills/broken/SKILL.md'), '# no fm\n');
+  write(path.join(home, '.kimi-code/AGENTS.md'), '# kimi\n');
+  const only = scan({ home, project, agent: 'kimi' });
+  assert.deepEqual(only.agents.map((x) => x.name), ['Kimi Code']);
+  const ignored = scan({ home, project, ignore: ['CFG01'] });
+  assert.ok(!rules(ignored).includes('CFG01'));
+});

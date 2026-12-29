@@ -20,6 +20,11 @@ npx agent-physical --html       # 额外生成一张可截图分享的 HTML 体�
 npx agent-physical --context    # 上下文/token 矩阵：每个 Agent 实际加载/跳过了什么
 npx agent-physical --json       # JSON 输出，供 CI / 脚本消费
 npx agent-physical --fail-on medium   # CI 门禁：有中级以上问题就失败
+npx agent-physical --sarif            # SARIF 输出（GitHub code scanning）
+npx agent-physical --agent kimi       # 只体检匹配的 Agent
+npx agent-physical --ignore SEC02     # 忽略指定规则（或项目 .agent-physical.json）
+npx agent-physical --min-severity medium  # 只看中级以上
+npx agent-physical --write-baseline base.json  # 写基线，之后 --baseline base.json 只报新问题
 ```
 
 需要 Node.js ≥ 18，零依赖。也可以克隆后直接跑：`git clone https://github.com/huangyuheng/agent-physical.git && cd agent-physical && node src/cli.mjs .`

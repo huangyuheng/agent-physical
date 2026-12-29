@@ -124,8 +124,10 @@ const CURL_PIPE_SH_RE = /\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba)?sh\b/;
 const BROAD_PERM_RE = /(bypassPermissions|dangerously-skip-permissions|--yolo\b|"\*"\s*,\s*"\*"|Bash\(\*\)|allow[^\n]{0,40}\bBash\b[^\n]{0,10}\*)/;
 const SKILL_RISK_RE = /(ignore (all )?(previous|prior|above) instructions|忽略(之前|以上|上面)的(指令|指示)|~\/\.ssh|~\/\.aws\/credentials|\.env\b[^\n]{0,60}(send|upload|post|发送|上传)|exfiltrate)/i;
 const CONFLICT_PAIRS = [
-  [/不要(自动)?提交|do not commit/i, /自动提交|auto[- ]?commit|commit automatically/i, '提交策略'],
-  [/提交前(先)?(问|确认)|ask before (committing|pushing)/i, /不用(问|确认)|without asking|no need to ask/i, '确认策略'],
+  // Side A = ask-first / do-not-auto-commit (same stance, incl. "do not
+  // commit without asking"); Side B = commit without asking.
+  [/不要(自动)?提交|提交前(先)?(问|确认)|ask before (committing|pushing)|do not commit without asking|never commit without asking/i,
+   /自动提交|auto[- ]?commit|commit automatically|commit without asking|do not ask|不用(问|确认)|no need to ask/i, '提交策略'],
   [/用中文(回复|回答)|reply in chinese/i, /用英文(回复|回答)|reply in english/i, '回复语言'],
   [/不要(运行|执行)测试|(?<!never )(?<!don't )(?<!do not )skip (the )?tests/i, /(必须|总是)(运行|跑)测试|always run (the )?tests|never skip (the )?tests/i, '测试策略'],
   [/只读|read[- ]only/i, /可以(直接)?(修改|写入|删除)|feel free to (edit|delete|modify)/i, '读写权限'],
@@ -210,10 +212,13 @@ export function isUnpinned(server) {
 }
 
 // ---------------------------------------------------------------- main scan
-export function scan({ home = os.homedir(), project = process.cwd(), now = new Date() } = {}) {
+export function scan({ home = os.homedir(), project = process.cwd(), now = new Date(), agent = null, ignore = [] } = {}) {
   const findings = [];
-  const add = (rule, dimension, severity, agent, file, message, fix) =>
-    findings.push({ rule, dimension, severity, agent, path: displayPath(file, home, project), message, fix });
+  const ignoreSet = new Set(ignore.map((x) => String(x).toUpperCase()));
+  const add = (rule, dimension, severity, agentName, file, message, fix) => {
+    if (ignoreSet.has(rule)) return;
+    findings.push({ rule, dimension, severity, agent: agentName, path: displayPath(file, home, project), message, fix });
+  };
 
   const agentsFound = [];
   let memoryChecked = false;
@@ -258,6 +263,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
   }
 
   for (const adapter of ADAPTERS) {
+    if (agent && !adapter.id.includes(agent.toLowerCase()) && !adapter.name.toLowerCase().includes(agent.toLowerCase())) continue;
     const skillDirs = [
       ...adapter.homeSkills.map((d) => path.join(home, d)),
       ...adapter.projectSkills.map((d) => path.join(project, d)),
@@ -503,7 +509,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     ...walk(path.join(project, 'logs'), 1),
     ...listDir(project).filter((e) => e.isFile() && /\.log$/.test(e.name)).map((e) => path.join(project, e.name)),
   ].filter((f) => /\.(md|log|txt)$/.test(f) && exists(f));
-  if (workspaceFiles.length) tasksChecked = true;
+  if (['TODO.md', 'TASKS.md'].some((n) => exists(path.join(project, n)))) tasksChecked = true;
   for (const file of workspaceFiles.slice(0, 400)) {
     const text = readText(file, 500_000);
     if (text === null) continue;
