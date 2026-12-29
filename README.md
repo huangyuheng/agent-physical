@@ -1,4 +1,4 @@
-# Agent 体检 (agent-checkup)
+# Agent 体检 (agent-physical)
 
 **一条命令，给你所有的 Agent 体检。**
 
@@ -10,7 +10,7 @@
 
 [English README](README.en.md)
 
-![Agent 体检报告卡](https://raw.githubusercontent.com/huangyuheng/agent-checkup/main/docs/report-card.png)
+![Agent 体检报告卡](https://raw.githubusercontent.com/huangyuheng/agent-physical/main/docs/report-card.png)
 
 ## 快速开始
 
@@ -22,7 +22,7 @@ npx agent-physical --json       # JSON 输出，供 CI / 脚本消费
 npx agent-physical --fail-on medium   # CI 门禁：有中级以上问题就失败
 ```
 
-需要 Node.js ≥ 18，零依赖。也可以克隆后直接跑：`git clone https://github.com/huangyuheng/agent-checkup.git && cd agent-checkup && node src/cli.mjs .`
+需要 Node.js ≥ 18，零依赖。也可以克隆后直接跑：`git clone https://github.com/huangyuheng/agent-physical.git && cd agent-physical && node src/cli.mjs .`
 
 > 注意：本项目在 npm 上是 `agent-physical`，与无连字符的 `agentcheckup` 不是同一个项目；我们主打国产 Agent（DeepSeek Harness、Kimi Code、TRAE、CodeBuddy）+ 个人 Agent 体检。
 
