@@ -2,7 +2,8 @@
 // agent-physical CLI — 给所有 Agent 体检
 import fs from 'node:fs';
 import path from 'node:path';
-import { scan } from './scan.mjs';
+import os from 'node:os';
+import { scan, scoreFindings } from './scan.mjs';
 import { renderTerminal, renderHtml, renderContext } from './report.mjs';
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -63,20 +64,35 @@ for (const [flag, val] of [['--fail-on', opts.failOn], ['--min-severity', opts.m
 }
 
 // Project-level ignore config: .agent-physical.json {"ignore": ["SEC02"]}
-try {
-  const cfg = JSON.parse(fs.readFileSync(path.join(opts.project, '.agent-physical.json'), 'utf8'));
-  if (Array.isArray(cfg.ignore)) opts.ignore.push(...cfg.ignore);
-} catch { /* absent or invalid: ignore */ }
+const cfgPath = path.join(opts.project, '.agent-physical.json');
+if (fs.existsSync(cfgPath)) {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    if (Array.isArray(cfg.ignore)) opts.ignore.push(...cfg.ignore);
+  } catch (e) {
+    console.error(`警告：${cfgPath} 解析失败，ignore 配置未生效（${e.message}）`);
+  }
+}
 
 const report = scan({ home: opts.home, project: opts.project, agent: opts.agent, ignore: opts.ignore });
+if (opts.agent && report.agents.length === 0) {
+  console.error(`--agent ${opts.agent} 没有匹配到任何已检出的 Agent（可试 claude/codex/kimi/trae/codebuddy/openclaw/hermes/dsh）`);
+  process.exit(2);
+}
 
-const findingKey = (f) => `${f.rule}|${f.agent}|${f.path}|${f.message}`;
+// Stable fingerprint: dynamic numbers in messages (line counts, token
+// counts, failure counts) are normalized so minor edits don't resurrect
+// baselined findings.
+const findingKey = (f) => `${f.rule}|${f.agent}|${f.path}|${f.message.replace(/\d[\d,]*/g, '#')}`;
+if (opts.minSeverity) {
+  report.findings = report.findings.filter((f) => RANK[f.severity] >= RANK[opts.minSeverity]);
+}
 if (opts.writeBaseline) {
   fs.writeFileSync(opts.writeBaseline, JSON.stringify({
     generatedAt: report.generatedAt,
     findings: report.findings.map((f) => ({ key: findingKey(f), rule: f.rule, severity: f.severity, agent: f.agent, path: f.path })),
   }, null, 2));
-  if (!opts.json && !opts.sarif) console.log(`   基线已写入：${opts.writeBaseline}（${report.findings.length} 条）`);
+  if (!opts.json && !opts.sarif) console.log(`   基线已写入：${opts.writeBaseline}（${report.findings.length} 条${opts.minSeverity ? '，已按 --min-severity 过滤' : ''}）`);
 }
 if (opts.baseline) {
   let base = [];
@@ -85,10 +101,14 @@ if (opts.baseline) {
   const known = new Set(base.map((f) => f.key));
   report.findings = report.findings.filter((f) => !known.has(findingKey(f)));
 }
-if (opts.minSeverity) {
-  report.findings = report.findings.filter((f) => RANK[f.severity] >= RANK[opts.minSeverity]);
-}
+// Rescore so displayed score/grade always matches displayed findings.
+Object.assign(report, scoreFindings(report.findings, report.coverage));
 
+function sarifUri(p) {
+  if (p.startsWith('./')) return p.slice(2);
+  const abs = path.resolve(p.startsWith('~/') ? path.join(opts.home || os.homedir(), p.slice(2)) : p);
+  return 'file://' + abs.split(path.sep).map(encodeURIComponent).join('/');
+}
 function renderSarif(r) {
   const level = { high: 'error', medium: 'warning', low: 'note' };
   const rules = [...new Map(r.findings.map((f) => [f.rule, f])).values()].map((f) => ({
@@ -104,7 +124,7 @@ function renderSarif(r) {
       results: r.findings.map((f) => ({
         ruleId: f.rule, level: level[f.severity],
         message: { text: `${f.agent}: ${f.message} 建议：${f.fix}` },
-        locations: [{ physicalLocation: { artifactLocation: { uri: f.path.replace(/^\.\//, '') } } }],
+        locations: [{ physicalLocation: { artifactLocation: { uri: sarifUri(f.path) } } }],
       })),
     }],
   }, null, 2);

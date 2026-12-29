@@ -126,7 +126,7 @@ const SKILL_RISK_RE = /(ignore (all )?(previous|prior|above) instructions|忽略
 const CONFLICT_PAIRS = [
   // Side A = ask-first / do-not-auto-commit (same stance, incl. "do not
   // commit without asking"); Side B = commit without asking.
-  [/不要(自动)?提交|提交前(先)?(问|确认)|ask before (committing|pushing)|do not commit without asking|never commit without asking/i,
+  [/不要(自动)?提交|提交前(先)?(问|确认)|ask before (committing|pushing)|do not commit without asking|never commit without asking|don'?t commit automatically|do not commit automatically|never auto[- ]?commit/i,
    /自动提交|auto[- ]?commit|commit automatically|commit without asking|do not ask|不用(问|确认)|no need to ask/i, '提交策略'],
   [/用中文(回复|回答)|reply in chinese/i, /用英文(回复|回答)|reply in english/i, '回复语言'],
   [/不要(运行|执行)测试|(?<!never )(?<!don't )(?<!do not )skip (the )?tests/i, /(必须|总是)(运行|跑)测试|always run (the )?tests|never skip (the )?tests/i, '测试策略'],
@@ -212,6 +212,28 @@ export function isUnpinned(server) {
 }
 
 // ---------------------------------------------------------------- main scan
+// Scoring from a findings list (per-rule deduct capped at 30). Exported so
+// CLI filters (--min-severity/--baseline) can rescore what they display.
+export function scoreFindings(findings, coverage = { memory: true, tasks: true }) {
+  const scores = {};
+  for (const d of DIMENSIONS) {
+    const byRule = {};
+    for (const f of findings.filter((x) => x.dimension === d)) {
+      byRule[f.rule] = (byRule[f.rule] || 0) + SEVERITY_DEDUCT[f.severity];
+    }
+    const deduct = Object.values(byRule).reduce((sum, v) => sum + Math.min(v, 30), 0);
+    scores[d] = Math.max(0, 100 - deduct);
+  }
+  if (!coverage.memory) scores.memory = null;
+  if (!coverage.tasks) scores.tasks = null;
+  const WEIGHTS = { security: 0.3, config: 0.25, memory: 0.15, tasks: 0.15, bloat: 0.15 };
+  const active = DIMENSIONS.filter((d) => scores[d] !== null);
+  const weightSum = active.reduce((sum, d) => sum + WEIGHTS[d], 0);
+  const total = Math.round(active.reduce((sum, d) => sum + scores[d] * WEIGHTS[d], 0) / weightSum);
+  const grade = total >= 90 ? '总体健康' : total >= 75 ? '基本健康' : total >= 60 ? '需要关注' : '问题较多';
+  return { scores, total, grade };
+}
+
 export function scan({ home = os.homedir(), project = process.cwd(), now = new Date(), agent = null, ignore = [] } = {}) {
   const findings = [];
   const ignoreSet = new Set(ignore.map((x) => String(x).toUpperCase()));
@@ -452,7 +474,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       { file: path.join(project, '.mcp.json'), type: 'mcp' },
       { file: path.join(project, 'CLAUDE.md'), type: 'instruction' },
       { file: path.join(project, 'AGENTS.md'), type: 'instruction' },
-    ].filter(({ file, type }) => exists(file) &&
+    ].filter(({ file, type }) => !agent && exists(file) &&
       !(type === 'mcp' ? scannedMcpFiles.has(file) : scannedInstructionFiles.has(file)));
     if (projectFiles.length) {
       const ctx = { id: 'project', name: '项目配置', kind: 'project', entries: [] };
@@ -635,24 +657,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       '精简指令文件，技能描述写短一点');
   }
 
-  // ---- scoring (per-rule deduct capped at 30 so one systemic issue
-  // cannot zero out a whole dimension)
-  const scores = {};
-  for (const d of DIMENSIONS) {
-    const byRule = {};
-    for (const f of findings.filter((x) => x.dimension === d)) {
-      byRule[f.rule] = (byRule[f.rule] || 0) + SEVERITY_DEDUCT[f.severity];
-    }
-    const deduct = Object.values(byRule).reduce((sum, v) => sum + Math.min(v, 30), 0);
-    scores[d] = Math.max(0, 100 - deduct);
-  }
-  if (!memoryChecked) scores.memory = null;
-  if (!tasksChecked) scores.tasks = null;
-  const WEIGHTS = { security: 0.3, config: 0.25, memory: 0.15, tasks: 0.15, bloat: 0.15 };
-  const activeDims = DIMENSIONS.filter((d) => scores[d] !== null);
-  const weightSum = activeDims.reduce((s, d) => s + WEIGHTS[d], 0);
-  const total = Math.round(activeDims.reduce((s, d) => s + scores[d] * WEIGHTS[d], 0) / weightSum);
-  const grade = total >= 90 ? '总体健康' : total >= 75 ? '基本健康' : total >= 60 ? '需要关注' : '问题较多';
+  const { scores, total, grade } = scoreFindings(findings, { memory: memoryChecked, tasks: tasksChecked });
 
   findings.sort((a, b) =>
     SEVERITY_DEDUCT[b.severity] - SEVERITY_DEDUCT[a.severity] || a.rule.localeCompare(b.rule));
@@ -662,7 +667,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     agents: agentsFound,
     context,
     inventory: { skills: new Set(allSkills.map((x) => x.real)).size, mcpServers: allMcp.length, contextTokens },
-    scores, total, grade, findings,
+    scores, total, grade, findings, coverage: { memory: memoryChecked, tasks: tasksChecked },
   };
 }
 

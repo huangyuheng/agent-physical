@@ -19,6 +19,11 @@ npx agent-physical                    # check current project + all local agents
 npx agent-physical --html             # also emit a shareable HTML report card
 npx agent-physical --context          # context/token matrix: what each agent loads or skips
 npx agent-physical --json             # JSON output for CI / scripts
+npx agent-physical --sarif            # SARIF output (GitHub code scanning)
+npx agent-physical --agent kimi       # only check matching agents
+npx agent-physical --ignore SEC02     # ignore rules (or .agent-physical.json)
+npx agent-physical --min-severity medium
+npx agent-physical --write-baseline base.json  # then --baseline base.json reports only new findings
 npx agent-physical --fail-on medium   # CI gate: fail on medium+ findings
 ```
 

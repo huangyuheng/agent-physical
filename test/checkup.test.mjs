@@ -301,3 +301,28 @@ test('0.2.2 --agent 过滤与 --ignore 规则', () => {
   const ignored = scan({ home, project, ignore: ['CFG01'] });
   assert.ok(!rules(ignored).includes('CFG01'));
 });
+
+test('0.2.3 CFG05 Don\'t commit automatically 不误报；--agent 隔离项目兜底', () => {
+  const a = fixture();
+  write(path.join(a.home, '.claude/skills/x/SKILL.md'), '---\nname: x\ndescription: d\n---\n');
+  write(path.join(a.project, 'CLAUDE.md'), "Always ask before committing. Don't commit automatically.\n");
+  assert.ok(!rules(scan(a)).includes('CFG05'));
+  const b = fixture();
+  write(path.join(b.home, '.kimi-code/AGENTS.md'), '# kimi\n');
+  write(path.join(b.project, 'CLAUDE.md'), '@missing.md\n');
+  const only = scan({ ...b, agent: 'kimi' });
+  assert.ok(!only.context.some((c) => c.name === '项目配置'));
+  assert.ok(!rules(only).includes('CFG06'));
+});
+
+test('0.2.3 scoreFindings 过滤后重算一致', async () => {
+  const { scoreFindings } = await import('../src/scan.mjs');
+  const findings = [
+    { rule: 'SEC01', dimension: 'security', severity: 'high' },
+    { rule: 'CFG01', dimension: 'config', severity: 'low' },
+  ];
+  const full = scoreFindings(findings, { memory: false, tasks: false });
+  const filtered = scoreFindings(findings.filter((f) => f.severity === 'high'), { memory: false, tasks: false });
+  assert.ok(filtered.total > full.total);
+  assert.equal(filtered.scores.config, 100);
+});
