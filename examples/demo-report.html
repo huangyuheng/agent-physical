@@ -21,7 +21,8 @@
   .score-panel{text-align:center;padding:22px 16px}
   .inventory{font-size:12px;color:#64748B;margin-top:8px;line-height:1.7}
   .agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-  .agent-chip{font-size:13px;font-weight:600;color:#0F766E;background:#F0FDF9;border:1px solid #99F6E4;padding:5px 12px;border-radius:99px}
+  .agent-chip{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#134E4A;background:#F0FDF9;border:1px solid #99F6E4;padding:4px 12px 4px 5px;border-radius:99px}
+  .agent-icon{width:20px;height:20px;flex:none}
   .panel-title{font-size:11px;letter-spacing:2.5px;color:#94A3B8;margin-bottom:14px}
   .dim{margin:11px 0}
   .dim-head{display:flex;justify-content:space-between;font-size:13px;color:#334155}
@@ -67,7 +68,7 @@
       <div class="dim"><div class="dim-head"><span>安全</span><b>88</b></div><div class="bar"><div class="fill" style="width:88%;background:#F59E0B"></div></div></div><div class="dim"><div class="dim-head"><span>配置</span><b>83</b></div><div class="bar"><div class="fill" style="width:83%;background:#F59E0B"></div></div></div><div class="dim"><div class="dim-head"><span>记忆</span><b>N/A</b></div><div class="bar"></div></div><div class="dim"><div class="dim-head"><span>任务与通道</span><b>N/A</b></div><div class="bar"></div></div><div class="dim"><div class="dim-head"><span>臃肿</span><b>100</b></div><div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div>
     </div>
   </div>
-  <div class="panel findings"><div class="panel-title">检出 5 个 Agent</div><div class="agents"><span class="agent-chip">Claude Code</span><span class="agent-chip">Codex</span><span class="agent-chip">Kimi Code</span><span class="agent-chip">Cursor</span><span class="agent-chip">Gemini CLI</span></div></div>
+  <div class="panel findings"><div class="panel-title">检出 5 个 Agent</div><div class="agents"><span class="agent-chip"><svg class="agent-icon" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="6" fill="#D97757"/><text x="10" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="inherit">C</text></svg>Claude Code</span><span class="agent-chip"><svg class="agent-icon" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="6" fill="#111827"/><text x="10" y="14" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="inherit">Cx</text></svg>Codex</span><span class="agent-chip"><svg class="agent-icon" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="6" fill="#111111"/><text x="10" y="14" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="inherit">Ki</text></svg>Kimi Code</span><span class="agent-chip"><svg class="agent-icon" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="6" fill="#1F2937"/><text x="10" y="14" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="inherit">Cu</text></svg>Cursor</span><span class="agent-chip"><svg class="agent-icon" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="6" fill="#7C3AED"/><text x="10" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="inherit">G</text></svg>Gemini CLI</span></div></div>
   <div class="panel findings"><div class="panel-title">上下文矩阵 · 每轮固定占用（估算）</div>
       <div class="dim"><div class="dim-head"><span>Claude Code<span class="ctx-meta">加载 3 项 · 跳过 1 项</span></span><b>约 16 tokens/轮</b></div>
       <div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div>
