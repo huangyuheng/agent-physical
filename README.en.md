@@ -10,7 +10,7 @@ You probably run several agents at once: Claude Code, Codex, DeepSeek Harness or
 
 [中文 README](README.md)
 
-![Agent Checkup report card](https://raw.githubusercontent.com/huangyuheng/agent-physical/main/docs/report-card.png)
+![Agent Checkup report card](https://raw.githubusercontent.com/huangyuheng/agent-physical/main/docs/report-card.png?v=20261229)
 
 ## Quick start
 

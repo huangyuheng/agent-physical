@@ -10,7 +10,7 @@
 
 [English README](README.en.md)
 
-![Agent 体检报告卡](https://raw.githubusercontent.com/huangyuheng/agent-physical/main/docs/report-card.png)
+![Agent 体检报告卡](https://raw.githubusercontent.com/huangyuheng/agent-physical/main/docs/report-card.png?v=20261229)
 
 ## 快速开始
 
