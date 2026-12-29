@@ -55,7 +55,7 @@ function printHelp() {
   -h, --help           帮助
   -v, --version        版本
 
-覆盖：Claude Code · Codex · DeepSeek Harness · Kimi Code · TRAE · CodeBuddy · OpenClaw · Hermes
+覆盖：Claude Code · Codex · DeepSeek Harness · Kimi Code · TRAE · CodeBuddy · ZCode · WorkBuddy · OpenClaw · Hermes
 承诺：只读扫描、扫描阶段不发起网络请求、不修改配置、不展示任何密钥原文。`);
 }
 
@@ -76,7 +76,7 @@ if (fs.existsSync(cfgPath)) {
 
 const report = scan({ home: opts.home, project: opts.project, agent: opts.agent, ignore: opts.ignore });
 if (opts.agent && report.agents.length === 0) {
-  console.error(`--agent ${opts.agent} 没有匹配到任何已检出的 Agent（可试 claude/codex/kimi/trae/codebuddy/openclaw/hermes/dsh）`);
+  console.error(`--agent ${opts.agent} 没有匹配到任何已检出的 Agent（可试 claude/codex/kimi/trae/codebuddy/zcode/workbuddy/openclaw/hermes/dsh）`);
   process.exit(2);
 }
 

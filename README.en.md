@@ -58,7 +58,7 @@ Claude Code · Codex · DeepSeek Harness · Kimi Code · TRAE · CodeBuddy · Op
 
 - **Precision over recall**: every rule ships with an evidence path; false positives hurt more than misses.
 - **Read-only, always**: no `--fix`. The report diagnoses; you decide the treatment.
-- **Broad coverage**: Claude Code, Codex, DeepSeek Harness, Kimi Code, TRAE, CodeBuddy, OpenClaw and Hermes in one pass — coding agents and personal-agent memory/task/channel health alike.
+- **Broad coverage**: Claude Code, Codex, DeepSeek Harness, Kimi Code, TRAE, CodeBuddy, ZCode, WorkBuddy, OpenClaw and Hermes in one pass — coding agents and personal-agent memory/task/channel health alike.
 
 ## Development
 

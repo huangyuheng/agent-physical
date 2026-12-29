@@ -326,3 +326,16 @@ test('0.2.3 scoreFindings 过滤后重算一致', async () => {
   assert.ok(filtered.total > full.total);
   assert.equal(filtered.scores.config, 100);
 });
+
+test('ZCode / WorkBuddy 适配器', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.zcode/skills/zs/SKILL.md'), '---\nname: zs\ndescription: d\n---\n');
+  write(path.join(home, '.zcode/cli/config.json'), JSON.stringify({ mcp: { servers: { demo: { command: 'npx', args: ['-y', 'foo'] } } } }));
+  write(path.join(home, '.workbuddy/skills/ws/SKILL.md'), '---\nname: ws\ndescription: d\n---\n');
+  write(path.join(home, '.workbuddy/mcp.json'), JSON.stringify({ mcpServers: { wb: { command: 'npx', args: ['bar@1.2.3'] } } }));
+  const r = scan({ home, project });
+  const names = r.agents.map((a) => a.name);
+  assert.ok(names.includes('ZCode') && names.includes('WorkBuddy'), names.join(','));
+  assert.equal(r.inventory.mcpServers, 2);
+  assert.ok(r.findings.some((f) => f.rule === 'SEC02' && f.agent === 'ZCode'));
+});

@@ -52,6 +52,8 @@ npx github:huangyuheng/agent-physical
 | Kimi Code | 编程 | skills、`mcp.json`、`config.toml` |
 | TRAE | 编程 | skills、`.trae/mcp.json` |
 | CodeBuddy | 编程 | skills、`.mcp.json` |
+| ZCode | 编程 | skills、`cli/config.json` 的 `mcp.servers`、AGENTS.md |
+| WorkBuddy | 个人 | skills、`mcp.json`、`models.json` 权限 |
 | OpenClaw | 个人 | 记忆、HEARTBEAT、cron、SOUL/AGENTS |
 | Hermes | 个人 | 记忆、skills、配置、`.env` 权限 |
 | 通用工作区 | 个人 | `MEMORY.md`、`TODO.md`、`memory/`、`logs/` |
@@ -92,7 +94,7 @@ Agent 体检 — 体检报告
 
 - **宁缺毋滥**：每条规则都要有证据路径，误报比漏报更伤口碑。
 - **只读到底**：不提供 `--fix` 自动修复。体检报告负责指出问题，改不改、怎么改由你决定。
-- **覆盖面广**：Claude Code、Codex、DeepSeek Harness、Kimi Code、TRAE、CodeBuddy、OpenClaw、Hermes 一次检完，编程 Agent 和个人 Agent 的记忆、任务、通道问题都在检查范围内。
+- **覆盖面广**：Claude Code、Codex、DeepSeek Harness、Kimi Code、TRAE、CodeBuddy、ZCode、WorkBuddy、OpenClaw、Hermes 一次检完，编程 Agent 和个人 Agent 的记忆、任务、通道问题都在检查范围内。
 
 ## 开发
 

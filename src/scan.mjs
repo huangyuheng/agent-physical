@@ -62,6 +62,22 @@ export const ADAPTERS = [
     credentialFiles: [],
   },
   {
+    id: 'zcode', name: 'ZCode', kind: 'coding',
+    homeSkills: ['.zcode/skills'], projectSkills: ['.zcode/skills'],
+    homeMcp: ['.zcode/cli/config.json'], projectMcp: ['.zcode/config.json'],
+    homeSettings: [],
+    homeInstructions: ['.zcode/AGENTS.md'], projectInstructions: ['AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'workbuddy', name: 'WorkBuddy', kind: 'personal',
+    homeSkills: ['.workbuddy/skills'], projectSkills: ['.workbuddy/skills'],
+    homeMcp: ['.workbuddy/mcp.json'], projectMcp: ['.workbuddy/mcp.json'],
+    homeSettings: [],
+    homeInstructions: [], projectInstructions: ['AGENTS.md'],
+    credentialFiles: ['.workbuddy/models.json'],
+  },
+  {
     id: 'openclaw', name: 'OpenClaw', kind: 'personal',
     homeSkills: ['.openclaw/workspace/skills'], projectSkills: ['skills'],
     homeMcp: [], projectMcp: [],
@@ -165,7 +181,7 @@ function parseMcpServers(file, text) {
   }
   try {
     const json = JSON.parse(text);
-    const map = json.mcpServers || json.servers || {};
+    const map = json.mcpServers || json.servers || (json.mcp && json.mcp.servers) || {};
     const servers = Object.entries(map).map(([name, v]) => ({
       name,
       command: (v && v.command) || '',
