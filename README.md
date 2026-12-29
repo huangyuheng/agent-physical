@@ -27,9 +27,20 @@ npx agent-physical --min-severity medium  # 只看中级以上
 npx agent-physical --write-baseline base.json  # 写基线，之后 --baseline base.json 只报新问题
 ```
 
-需要 Node.js ≥ 18，零依赖。也可以克隆后直接跑：`git clone https://github.com/huangyuheng/agent-physical.git && cd agent-physical && node src/cli.mjs .`
+需要 Node.js ≥ 18，零依赖。任意 Agent 都能检：编程 Agent、个人 Agent，装了几个检几个，没装的自动跳过；项目里只有配置文件时也能单独体检。
 
-> 注意：本项目在 npm 上是 `agent-physical`，与无连字符的 `agentcheckup` 不是同一个项目；我们主打国产 Agent（DeepSeek Harness、Kimi Code、TRAE、CodeBuddy）+ 个人 Agent 体检。
+### 不用 npm 的方式
+
+```bash
+# 方式一：克隆后直接跑（无需安装任何依赖）
+git clone https://github.com/huangyuheng/agent-physical.git
+cd agent-physical
+node src/cli.mjs .              # 体检当前目录；参数与 npx 方式完全一致
+node src/cli.mjs /path/to/project --html
+
+# 方式二：直接从 GitHub 跑，不经过 npm registry
+npx github:huangyuheng/agent-physical
+```
 
 ## 覆盖的 Agent
 
@@ -81,7 +92,7 @@ Agent 体检 — 体检报告
 
 - **宁缺毋滥**：每条规则都要有证据路径，误报比漏报更伤口碑。
 - **只读到底**：不提供 `--fix` 自动修复。体检报告负责指出问题，改不改、怎么改由你决定。
-- **中文优先**：国产 Agent（DSH / Kimi / TRAE / CodeBuddy）和个人 Agent 的记忆、任务、通道问题，是现有英文工具不查的盲区。
+- **覆盖面广**：Claude Code、Codex、DeepSeek Harness、Kimi Code、TRAE、CodeBuddy、OpenClaw、Hermes 一次检完，编程 Agent 和个人 Agent 的记忆、任务、通道问题都在检查范围内。
 
 ## 开发
 

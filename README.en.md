@@ -27,9 +27,20 @@ npx agent-physical --write-baseline base.json  # then --baseline base.json repor
 npx agent-physical --fail-on medium   # CI gate: fail on medium+ findings
 ```
 
-Requires Node.js ≥ 18. Zero dependencies. Or clone and run `node src/cli.mjs .`.
+Requires Node.js ≥ 18. Zero dependencies. Works with any agent setup: coding agents and personal agents alike — whatever is installed gets checked, the rest is skipped; a project with only config files can be checked on its own.
 
-> Note: this project is `agent-physical` on npm, not the unrelated `agentcheckup`. We focus on Chinese-ecosystem agents (DeepSeek Harness, Kimi Code, TRAE, CodeBuddy) plus personal-agent checkups.
+### Without npm
+
+```bash
+# Option 1: clone and run (no dependencies to install)
+git clone https://github.com/huangyuheng/agent-physical.git
+cd agent-physical
+node src/cli.mjs .              # same flags as the npx form
+node src/cli.mjs /path/to/project --html
+
+# Option 2: run straight from GitHub, bypassing the npm registry
+npx github:huangyuheng/agent-physical
+```
 
 ## Supported agents
 
@@ -47,7 +58,7 @@ Claude Code · Codex · DeepSeek Harness · Kimi Code · TRAE · CodeBuddy · Op
 
 - **Precision over recall**: every rule ships with an evidence path; false positives hurt more than misses.
 - **Read-only, always**: no `--fix`. The report diagnoses; you decide the treatment.
-- **Chinese-ecosystem first**: DeepSeek Harness, Kimi Code, TRAE and CodeBuddy — plus personal-agent memory/task/channel health — are blind spots of existing English-language tools.
+- **Broad coverage**: Claude Code, Codex, DeepSeek Harness, Kimi Code, TRAE, CodeBuddy, OpenClaw and Hermes in one pass — coding agents and personal-agent memory/task/channel health alike.
 
 ## Development
 
