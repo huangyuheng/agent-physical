@@ -10,21 +10,19 @@ You probably run several agents at once: Claude Code, Codex, DeepSeek Harness or
 
 [中文 README](README.md)
 
-![Agent Checkup report card](docs/report-card.png)
+![Agent Checkup report card](https://raw.githubusercontent.com/huangyuheng/agent-checkup/main/docs/report-card.png)
 
 ## Quick start
 
 ```bash
-git clone https://github.com/huangyuheng/agent-checkup.git
-cd agent-checkup
-node src/cli.mjs .                    # check current project + all local agents
-node src/cli.mjs . --html             # also emit a shareable HTML report card
-node src/cli.mjs . --json             # JSON output for CI / scripts
-node src/cli.mjs . --fail-on medium   # CI gate: fail on medium+ findings
-node src/cli.mjs . --context          # context/token matrix: what each agent actually loads or skips
+npx agent-checkup                    # check current project + all local agents
+npx agent-checkup --html             # also emit a shareable HTML report card
+npx agent-checkup --context          # context/token matrix: what each agent loads or skips
+npx agent-checkup --json             # JSON output for CI / scripts
+npx agent-checkup --fail-on medium   # CI gate: fail on medium+ findings
 ```
 
-Requires Node.js ≥ 18. Zero dependencies — clone and run.
+Requires Node.js ≥ 18. Zero dependencies. Or clone and run `node src/cli.mjs .`.
 
 > Note: this project is `agent-checkup` (with a hyphen), not the unrelated `agentcheckup`. We focus on Chinese-ecosystem agents (DeepSeek Harness, Kimi Code, TRAE, CodeBuddy) plus personal-agent checkups.
 
