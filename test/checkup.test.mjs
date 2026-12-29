@@ -368,5 +368,5 @@ test('HTML 卡片体现多个 Agent；仅有配置目录也检出', () => {
   assert.ok(r.agents.length >= 3, r.agents.map((a) => a.name).join(','));
   const html = renderHtml(r);
   assert.match(html, new RegExp(`检出 ${r.agents.length} 个 Agent`));
-  for (const a of r.agents) assert.ok(html.includes(`agent-chip">${a.name}<`), a.name);
+  for (const a of r.agents) assert.ok(html.includes(`</svg>${a.name}</span>`), a.name);
 });
