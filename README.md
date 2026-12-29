@@ -46,25 +46,25 @@ npx github:huangyuheng/agent-physical
 
 | Agent | 类型 | 检查内容 |
 |---|---|---|
-| <img src="docs/agent-icons/claude-code.svg" width="20" height="20" align="absmiddle" alt=""> Claude Code | 编程 | skills、`.mcp.json`、settings、CLAUDE.md |
-| <img src="docs/agent-icons/codex.svg" width="20" height="20" align="absmiddle" alt=""> Codex | 编程 | skills、`config.toml`、AGENTS.md、凭据权限 |
-| <img src="docs/agent-icons/dsh.png" width="20" height="20" align="absmiddle" alt=""> DeepSeek Harness | 编程 | `.dsh/skills` 多层目录、AGENTS.md、凭据权限 |
-| <img src="docs/agent-icons/kimi-code.png" width="20" height="20" align="absmiddle" alt=""> Kimi Code | 编程 | skills、`mcp.json`、`config.toml` |
-| <img src="docs/agent-icons/trae.png" width="20" height="20" align="absmiddle" alt=""> TRAE | 编程 | skills、`.trae/mcp.json` |
-| <img src="docs/agent-icons/codebuddy.svg" width="20" height="20" align="absmiddle" alt=""> CodeBuddy | 编程 | skills、`.mcp.json` |
-| <img src="docs/agent-icons/zcode.png" width="20" height="20" align="absmiddle" alt=""> ZCode | 编程 | skills、`cli/config.json` 的 `mcp.servers`、AGENTS.md |
-| <img src="docs/agent-icons/workbuddy.svg" width="20" height="20" align="absmiddle" alt=""> WorkBuddy | 个人 | skills、`mcp.json`、`models.json` 权限 |
-| <img src="docs/agent-icons/cursor.svg" width="20" height="20" align="absmiddle" alt=""> Cursor | 编程 | skills、`mcp.json`、AGENTS.md |
-| <img src="docs/agent-icons/opencode.png" width="20" height="20" align="absmiddle" alt=""> OpenCode | 编程 | skills、`opencode.json(c)` 的 `mcp`、AGENTS.md |
-| <img src="docs/agent-icons/gemini.png" width="20" height="20" align="absmiddle" alt=""> Gemini CLI | 编程 | skills、`settings.json` 的 `mcpServers`、GEMINI.md |
-| <img src="docs/agent-icons/cline.svg" width="20" height="20" align="absmiddle" alt=""> Cline | 编程 | skills、`cline_mcp_settings.json`、`.clinerules` |
-| <img src="docs/agent-icons/kilo.svg" width="20" height="20" align="absmiddle" alt=""> Kilo Code | 编程 | skills、`kilo.jsonc` 的 `mcp`、AGENTS.md |
-| <img src="docs/agent-icons/windsurf.svg" width="20" height="20" align="absmiddle" alt=""> Windsurf / Devin Desktop | 编程 | skills、`mcp_config.json`、global_rules |
-| <img src="docs/agent-icons/goose.png" width="20" height="20" align="absmiddle" alt=""> Goose | 编程 | skills、`config.yaml` extensions、`.goosehints` |
-| <img src="docs/agent-icons/copilot.svg" width="20" height="20" align="absmiddle" alt=""> GitHub Copilot | 编程 | `.github/skills`、`.vscode/mcp.json`、muse-instructions |
-| <img src="docs/agent-icons/qoder.png" width="20" height="20" align="absmiddle" alt=""> Qoder | 编程 | skills、`settings.json` 的 `mcpServers`、AGENTS.md |
-| <img src="docs/agent-icons/openclaw.svg" width="20" height="20" align="absmiddle" alt=""> OpenClaw | 个人 | 记忆、HEARTBEAT、cron、SOUL/AGENTS |
-| <img src="docs/agent-icons/hermes.png" width="20" height="20" align="absmiddle" alt=""> Hermes | 个人 | 记忆、skills、配置、`.env` 权限 |
+| <sub><img src="docs/agent-icons/claude-code.svg" width="20" height="20" alt=""></sub> Claude Code | 编程 | skills、`.mcp.json`、settings、CLAUDE.md |
+| <sub><img src="docs/agent-icons/codex.svg" width="20" height="20" alt=""></sub> Codex | 编程 | skills、`config.toml`、AGENTS.md、凭据权限 |
+| <sub><img src="docs/agent-icons/dsh.png" width="20" height="20" alt=""></sub> DeepSeek Harness | 编程 | `.dsh/skills` 多层目录、AGENTS.md、凭据权限 |
+| <sub><img src="docs/agent-icons/kimi-code.png" width="20" height="20" alt=""></sub> Kimi Code | 编程 | skills、`mcp.json`、`config.toml` |
+| <sub><img src="docs/agent-icons/trae.png" width="20" height="20" alt=""></sub> TRAE | 编程 | skills、`.trae/mcp.json` |
+| <sub><img src="docs/agent-icons/codebuddy.svg" width="20" height="20" alt=""></sub> CodeBuddy | 编程 | skills、`.mcp.json` |
+| <sub><img src="docs/agent-icons/zcode.png" width="20" height="20" alt=""></sub> ZCode | 编程 | skills、`cli/config.json` 的 `mcp.servers`、AGENTS.md |
+| <sub><img src="docs/agent-icons/workbuddy.svg" width="20" height="20" alt=""></sub> WorkBuddy | 个人 | skills、`mcp.json`、`models.json` 权限 |
+| <sub><img src="docs/agent-icons/cursor.svg" width="20" height="20" alt=""></sub> Cursor | 编程 | skills、`mcp.json`、AGENTS.md |
+| <sub><img src="docs/agent-icons/opencode.png" width="20" height="20" alt=""></sub> OpenCode | 编程 | skills、`opencode.json(c)` 的 `mcp`、AGENTS.md |
+| <sub><img src="docs/agent-icons/gemini.png" width="20" height="20" alt=""></sub> Gemini CLI | 编程 | skills、`settings.json` 的 `mcpServers`、GEMINI.md |
+| <sub><img src="docs/agent-icons/cline.svg" width="20" height="20" alt=""></sub> Cline | 编程 | skills、`cline_mcp_settings.json`、`.clinerules` |
+| <sub><img src="docs/agent-icons/kilo.svg" width="20" height="20" alt=""></sub> Kilo Code | 编程 | skills、`kilo.jsonc` 的 `mcp`、AGENTS.md |
+| <sub><img src="docs/agent-icons/windsurf.svg" width="20" height="20" alt=""></sub> Windsurf / Devin Desktop | 编程 | skills、`mcp_config.json`、global_rules |
+| <sub><img src="docs/agent-icons/goose.png" width="20" height="20" alt=""></sub> Goose | 编程 | skills、`config.yaml` extensions、`.goosehints` |
+| <sub><img src="docs/agent-icons/copilot.svg" width="20" height="20" alt=""></sub> GitHub Copilot | 编程 | `.github/skills`、`.vscode/mcp.json`、muse-instructions |
+| <sub><img src="docs/agent-icons/qoder.png" width="20" height="20" alt=""></sub> Qoder | 编程 | skills、`settings.json` 的 `mcpServers`、AGENTS.md |
+| <sub><img src="docs/agent-icons/openclaw.svg" width="20" height="20" alt=""></sub> OpenClaw | 个人 | 记忆、HEARTBEAT、cron、SOUL/AGENTS |
+| <sub><img src="docs/agent-icons/hermes.png" width="20" height="20" alt=""></sub> Hermes | 个人 | 记忆、skills、配置、`.env` 权限 |
 | 通用工作区 | 个人 | `MEMORY.md`、`TODO.md`、`memory/`、`logs/` |
 
 ## 查什么（24 条规则）
