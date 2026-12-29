@@ -1,4 +1,5 @@
-// Terminal + HTML report rendering for agent-checkup.
+// Terminal + HTML report rendering for agent-physical.
+import { AGENT_ICONS } from './icons.mjs';
 const DIM_LABEL = {
   security: '安全', config: '配置', memory: '记忆', tasks: '任务与通道', bloat: '臃肿',
 };
@@ -6,22 +7,10 @@ const SEV_LABEL = { high: '高', medium: '中', low: '低' };
 const SEV_ICON = { high: '🔴', medium: '🟠', low: '🟡' };
 
 
-// Brand-tinted monogram tiles (drawn, no external assets / network).
-const AGENT_ICON = {
-  'claude-code': ['#D97757', 'C'], codex: ['#111827', 'Cx'], cursor: ['#1F2937', 'Cu'],
-  opencode: ['#2563EB', 'OC'], gemini: ['#7C3AED', 'G'], cline: ['#0EA5E9', 'Cl'],
-  kilo: ['#F59E0B', 'K'], windsurf: ['#0891B2', 'W'], goose: ['#16A34A', 'Go'],
-  copilot: ['#24292F', 'Co'], qoder: ['#6D28D9', 'Q'], dsh: ['#4F46E5', 'DS'],
-  'kimi-code': ['#111111', 'Ki'], trae: ['#00B4A2', 'T'], codebuddy: ['#0052D9', 'CB'],
-  zcode: ['#3859FF', 'Z'], workbuddy: ['#07C160', 'WB'], openclaw: ['#DC2626', '🦞'],
-  hermes: ['#B45309', 'H'], project: ['#64748B', '项'],
-};
 function agentIcon(id) {
-  const [bg, label] = AGENT_ICON[id] || ['#0F766E', 'A'];
-  const fs = label.length > 1 ? 9 : 11;
-  return `<svg class="agent-icon" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="6" fill="${bg}"/><text x="10" y="14" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff" font-family="inherit">${label}</text></svg>`;
+  const src = AGENT_ICONS[id];
+  return src ? `<img class="agent-icon" src="${src}" alt="">` : '';
 }
-
 const TYPE_LABEL = { instruction: '指令', skill: '技能', mcp: 'MCP', memory: '记忆' };
 
 export function renderContext(r) {
@@ -155,7 +144,7 @@ export function renderHtml(r) {
   .inventory{font-size:12px;color:#64748B;margin-top:8px;line-height:1.7}
   .agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .agent-chip{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#134E4A;background:#F0FDF9;border:1px solid #99F6E4;padding:4px 12px 4px 5px;border-radius:99px}
-  .agent-icon{width:20px;height:20px;flex:none}
+  .agent-icon{width:20px;height:20px;flex:none;border-radius:5px;object-fit:contain;background:#fff}
   .panel-title{font-size:11px;letter-spacing:2.5px;color:#94A3B8;margin-bottom:14px}
   .dim{margin:11px 0}
   .dim-head{display:flex;justify-content:space-between;font-size:13px;color:#334155}
