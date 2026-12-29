@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent 体检报告 90/100</title>
+<title>Agent 体检报告 89/100</title>
 <style>
   *{box-sizing:border-box}
   body{font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#EDF2F6;color:#0F172A;margin:0;padding:36px 20px}
@@ -20,6 +20,8 @@
   .panel{background:#fff;border:1px solid #E8EEF4;border-radius:18px;padding:20px 22px;box-shadow:0 12px 32px rgba(15,23,42,.06)}
   .score-panel{text-align:center;padding:22px 16px}
   .inventory{font-size:12px;color:#64748B;margin-top:8px;line-height:1.7}
+  .agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .agent-chip{font-size:13px;font-weight:600;color:#0F766E;background:#F0FDF9;border:1px solid #99F6E4;padding:5px 12px;border-radius:99px}
   .panel-title{font-size:11px;letter-spacing:2.5px;color:#94A3B8;margin-bottom:14px}
   .dim{margin:11px 0}
   .dim-head{display:flex;justify-content:space-between;font-size:13px;color:#334155}
@@ -47,27 +49,36 @@
       <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12L16 12h5"/></svg></div>
       <div><div class="brand-name">Agent 体检</div><div class="brand-sub">HEALTH REPORT</div></div>
     </div>
-    <div class="status"><span class="dot"></span>总体健康</div>
+    <div class="status warn"><span class="dot"></span>基本健康</div>
   </div>
   <div class="grid">
     <div class="panel score-panel">
       <svg viewBox="0 0 140 140" style="width:132px;height:132px">
         <defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2DD4BF"/><stop offset="1" stop-color="#0D9488"/></linearGradient></defs>
         <circle cx="70" cy="70" r="58" fill="none" stroke="#E8EEF4" stroke-width="10"/>
-        <circle cx="70" cy="70" r="58" fill="none" stroke="url(#ring)" stroke-width="10" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="36.4" transform="rotate(-90 70 70)"/>
-        <text x="70" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#0F172A">90</text>
+        <circle cx="70" cy="70" r="58" fill="none" stroke="url(#ring)" stroke-width="10" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="40.1" transform="rotate(-90 70 70)"/>
+        <text x="70" y="76" text-anchor="middle" font-size="42" font-weight="700" fill="#0F172A">89</text>
         <text x="70" y="96" text-anchor="middle" font-size="10" fill="#94A3B8" letter-spacing="2">/ 100</text>
       </svg>
-      <div class="inventory">Claude Code<br>2 个技能 · 1 个 MCP · 约 18 tokens/轮</div>
+      <div class="inventory">6 个技能 · 1 个 MCP<br>单 Agent 固定上下文最高约 16 tokens/轮（下界）</div>
     </div>
     <div class="panel">
       <div class="panel-title">五维评分</div>
-      <div class="dim"><div class="dim-head"><span>安全</span><b>88</b></div><div class="bar"><div class="fill" style="width:88%;background:#F59E0B"></div></div></div><div class="dim"><div class="dim-head"><span>配置</span><b>76</b></div><div class="bar"><div class="fill" style="width:76%;background:#F59E0B"></div></div></div><div class="dim"><div class="dim-head"><span>记忆</span><b>100</b></div><div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div><div class="dim"><div class="dim-head"><span>任务与通道</span><b>100</b></div><div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div><div class="dim"><div class="dim-head"><span>臃肿</span><b>100</b></div><div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div>
+      <div class="dim"><div class="dim-head"><span>安全</span><b>88</b></div><div class="bar"><div class="fill" style="width:88%;background:#F59E0B"></div></div></div><div class="dim"><div class="dim-head"><span>配置</span><b>83</b></div><div class="bar"><div class="fill" style="width:83%;background:#F59E0B"></div></div></div><div class="dim"><div class="dim-head"><span>记忆</span><b>N/A</b></div><div class="bar"></div></div><div class="dim"><div class="dim-head"><span>任务与通道</span><b>N/A</b></div><div class="bar"></div></div><div class="dim"><div class="dim-head"><span>臃肿</span><b>100</b></div><div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div>
     </div>
   </div>
+  <div class="panel findings"><div class="panel-title">检出 5 个 Agent</div><div class="agents"><span class="agent-chip">Claude Code</span><span class="agent-chip">Codex</span><span class="agent-chip">Kimi Code</span><span class="agent-chip">Cursor</span><span class="agent-chip">Gemini CLI</span></div></div>
   <div class="panel findings"><div class="panel-title">上下文矩阵 · 每轮固定占用（估算）</div>
       <div class="dim"><div class="dim-head"><span>Claude Code<span class="ctx-meta">加载 3 项 · 跳过 1 项</span></span><b>约 16 tokens/轮</b></div>
-      <div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div></div>
+      <div class="bar"><div class="fill" style="width:100%;background:#14B8A6"></div></div></div>
+      <div class="dim"><div class="dim-head"><span>Codex<span class="ctx-meta">加载 2 项</span></span><b>约 11 tokens/轮</b></div>
+      <div class="bar"><div class="fill" style="width:69%;background:#14B8A6"></div></div></div>
+      <div class="dim"><div class="dim-head"><span>Kimi Code<span class="ctx-meta">加载 1 项</span></span><b>约 5 tokens/轮</b></div>
+      <div class="bar"><div class="fill" style="width:31%;background:#14B8A6"></div></div></div>
+      <div class="dim"><div class="dim-head"><span>Cursor<span class="ctx-meta">加载 1 项</span></span><b>约 8 tokens/轮</b></div>
+      <div class="bar"><div class="fill" style="width:50%;background:#14B8A6"></div></div></div>
+      <div class="dim"><div class="dim-head"><span>Gemini CLI<span class="ctx-meta">加载 1 项</span></span><b>约 3 tokens/轮</b></div>
+      <div class="bar"><div class="fill" style="width:19%;background:#14B8A6"></div></div></div></div>
   <div class="panel findings">
     <div class="findings-head"><span class="panel-title">待处理问题</span><span class="risk" style="color:#F59E0B;background:#F59E0B14;border-color:#F59E0B40">3 项 · 中风险</span></div>
     
@@ -82,19 +93,19 @@
       <div class="finding">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>
         <div>
-          <div class="f-msg">指令文件里「回复语言」同时出现了互相矛盾的要求，agent 会随机执行一边 <span class="f-tag">CFG05 · Claude Code</span></div>
-          <div class="f-meta">只保留一条，并写明例外条件</div>
-          <div class="f-path"><code>./CLAUDE.md</code></div>
-        </div>
-      </div>
-      <div class="finding">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>
-        <div>
           <div class="f-msg">MCP 服务「demo」用 npx/uvx 拉取但未锁定版本，上游被投毒或改版会直接进你的 agent <span class="f-tag">SEC02 · Claude Code</span></div>
           <div class="f-meta">把包名写成 name@x.y.z 锁定版本</div>
           <div class="f-path"><code>./.mcp.json</code></div>
         </div>
       </div>
+      <div class="finding">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#EAB308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>
+        <div>
+          <div class="f-msg">指令文件里「回复语言」疑似有互相矛盾的要求（启发式检测，需人工确认） <span class="f-tag">CFG05 · Claude Code</span></div>
+          <div class="f-meta">只保留一条，并写明例外条件</div>
+          <div class="f-path"><code>./CLAUDE.md</code></div>
+        </div>
+      </div>
   </div>
-  <footer><span>只读扫描 · 未联网 · 不展示密钥 · agent-checkup</span><span>2026.12.29</span></footer>
+  <footer><span>只读扫描 · 扫描不联网 · 不展示密钥 · agent-physical</span><span>2026.12.29</span></footer>
 </div></body></html>
