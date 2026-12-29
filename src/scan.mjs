@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 
 export const DIMENSIONS = ['security', 'config', 'memory', 'tasks', 'bloat'];
 export const SEVERITY_DEDUCT = { high: 25, medium: 12, low: 5 };
@@ -109,7 +110,16 @@ function walk(p, depth, out = []) {
 
 // ---------------------------------------------------------------- patterns
 const SECRET_RE = /(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
-const SECRET_KEY_RE = /"(api[_-]?key|access[_-]?token|secret|password|auth[_-]?token)"\s*:\s*"([^"$][^"]{7,})"/i;
+const SECRET_KEY_RE = /["']?(api[_-]?key|apikey|access[_-]?token|auth[_-]?token|token|secret|password|passwd|bearer|private[_-]?key)["']?\s*[:=]\s*["']?([^"'\s$#][^"'\s#]{7,})/i;
+const PLACEHOLDER_RE = /(your[-_ ]|example|placeholder|changeme|xxxx|\.\.\.|<[^>]+>|\$\{|process\.env|os\.environ|env\(|redacted|dummy|sample|test[-_]?key)/i;
+export function hasPlaintextSecret(text) {
+  if (SECRET_RE.test(text)) return true;
+  for (const line of text.split('\n')) {
+    const m = line.match(SECRET_KEY_RE);
+    if (m && !PLACEHOLDER_RE.test(m[2]) && !PLACEHOLDER_RE.test(line)) return true;
+  }
+  return false;
+}
 const CURL_PIPE_SH_RE = /\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba)?sh\b/;
 const BROAD_PERM_RE = /(bypassPermissions|dangerously-skip-permissions|--yolo\b|"\*"\s*,\s*"\*"|Bash\(\*\)|allow[^\n]{0,40}\bBash\b[^\n]{0,10}\*)/;
 const SKILL_RISK_RE = /(ignore (all )?(previous|prior|above) instructions|忽略(之前|以上|上面)的(指令|指示)|~\/\.ssh|~\/\.aws\/credentials|\.env\b[^\n]{0,60}(send|upload|post|发送|上传)|exfiltrate)/i;
@@ -174,15 +184,30 @@ export function estimateTokens(text) {
   return Math.round(cjk / 1.5 + (text.length - cjk) / 4);
 }
 
-const isUnpinned = (server) => {
+export function isUnpinned(server) {
   const cmd = path.basename(server.command || '');
   if (!['npx', 'uvx', 'bunx', 'pnpm'].includes(cmd)) return false;
-  const pkg = server.args.find((a) => !a.startsWith('-') && a !== 'dlx');
+  const args = server.args || [];
+  const isLocal = (a) => a.startsWith('.') || a.startsWith('/') || a.startsWith('file:');
+  const pinnedSpec = (spec) => {
+    if (!spec || isLocal(spec)) return true; // local path: nothing to pin
+    if (spec.includes('==')) return true; // uvx pkg==1.2.3
+    const at = spec.lastIndexOf('@');
+    if (at <= 0) return false;
+    const ver = spec.slice(at + 1);
+    return !/^(latest|next|beta|alpha|\*|x|\^|~)/i.test(ver) && !/\.x$/i.test(ver);
+  };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--from' && args[i + 1]) return !pinnedSpec(args[i + 1]);
+    if (a.startsWith('--from=')) return !pinnedSpec(a.slice(7));
+    if (a === '--package' && args[i + 1]) return !pinnedSpec(args[i + 1]);
+    if (a.startsWith('--package=')) return !pinnedSpec(a.slice(10));
+  }
+  const pkg = args.find((a) => !a.startsWith('-') && a !== 'dlx');
   if (!pkg) return false;
-  // scoped: @scope/name@version ; plain: name@version
-  const at = pkg.lastIndexOf('@');
-  return at <= 0;
-};
+  return !pinnedSpec(pkg);
+}
 
 // ---------------------------------------------------------------- main scan
 export function scan({ home = os.homedir(), project = process.cwd(), now = new Date() } = {}) {
@@ -266,7 +291,9 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
           '在 SKILL.md 顶部补上 --- name: ... description: ... ---');
       }
       const name = (fm && fm.name) || dirName;
-      allSkills.push({ name, agent: adapter.name, file });
+      let real = file; try { real = fs.realpathSync(file); } catch {}
+      const hash = crypto.createHash('sha1').update(text).digest('hex');
+      allSkills.push({ name, agent: adapter.name, file, real, hash });
       skillDescChars += ((fm && fm.description) || '').length;
       if (!fm || !fm.name || !fm.description) {
         ctxAdd('skill', name, file, 0, 'skipped', '缺 frontmatter name/description，被静默忽略');
@@ -290,7 +317,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     for (const file of [...new Set([...mcpFiles, ...settingsFiles])]) {
       const text = readText(file);
       if (text === null) continue;
-      if (SECRET_RE.test(text) || SECRET_KEY_RE.test(text)) {
+      if (hasPlaintextSecret(text)) {
         add('SEC01', 'security', 'high', adapter.name, file,
           '配置文件里疑似写了明文密钥/token（报告不展示原文）',
           '改用环境变量引用，如 ${API_KEY}，并轮换已暴露的密钥');
@@ -349,7 +376,12 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
           '精简到 200 行以内，细节拆到按需加载的 skills/references');
       }
       for (const [a, b, topic] of CONFLICT_PAIRS) {
-        if (a.test(text) && b.test(text)) {
+        // Clause-level: a clause matching the negated side (不要自动提交)
+        // does not also count as the positive side (自动提交).
+        const clauses = text.split(/[。；;\n]/);
+        const neg = clauses.some((c) => a.test(c));
+        const pos = clauses.some((c) => b.test(c) && !a.test(c));
+        if (neg && pos) {
           add('CFG05', 'config', 'medium', adapter.name, file,
             `指令文件里「${topic}」同时出现了互相矛盾的要求，agent 会随机执行一边`,
             '只保留一条，并写明例外条件');
@@ -402,6 +434,49 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     }
   }
 
+  // ---- project-level config not covered by any detected agent (CI case:
+  // repo has CLAUDE.md/.mcp.json but no global agent install on this machine)
+  {
+    const projectFiles = [
+      { file: path.join(project, '.mcp.json'), type: 'mcp' },
+      { file: path.join(project, 'CLAUDE.md'), type: 'instruction' },
+      { file: path.join(project, 'AGENTS.md'), type: 'instruction' },
+    ].filter(({ file, type }) => exists(file) &&
+      !(type === 'mcp' ? scannedMcpFiles.has(file) : scannedInstructionFiles.has(file)));
+    if (projectFiles.length) {
+      const ctx = { id: 'project', name: '项目配置', kind: 'project', entries: [] };
+      context.push(ctx);
+      if (!agentsFound.length) agentsFound.push({ id: 'project', name: '项目配置', kind: 'project' });
+      for (const { file, type } of projectFiles) {
+        const text = readText(file);
+        if (text === null) continue;
+        if (hasPlaintextSecret(text)) {
+          add('SEC01', 'security', 'high', '项目配置', file,
+            '项目配置文件里疑似写了明文密钥/token（报告不展示原文）',
+            '改用环境变量引用，如 ${API_KEY}，并轮换已暴露的密钥');
+        }
+        if (type === 'mcp') {
+          const { servers, invalid } = parseMcpServers(file, text);
+          if (invalid) {
+            add('CFG07', 'config', 'medium', '项目配置', file,
+              'MCP 配置文件不是合法 JSON，agent 会整份忽略它', '用 JSON 校验工具修复语法后重启 agent');
+            ctx.entries.push({ type, label: '.mcp.json', path: displayPath(file, home, project), tokens: 0, status: 'skipped', reason: '不是合法 JSON，整份被忽略' });
+          } else {
+            for (const srv of servers) {
+              allMcp.push({ name: srv.name, agent: '项目配置', file });
+              ctx.entries.push({ type, label: srv.name, path: displayPath(file, home, project), tokens: null, status: 'loaded', reason: null });
+              if (isUnpinned(srv)) add('SEC02', 'security', 'medium', '项目配置', file,
+                `MCP 服务「${srv.name}」用 npx/uvx 拉取但未锁定版本，上游被投毒或改版会直接进你的 agent`,
+                '把包名写成 name@x.y.z 锁定版本');
+            }
+          }
+        } else {
+          ctx.entries.push({ type, label: path.basename(file), path: displayPath(file, home, project), tokens: estimateTokens(text), status: 'loaded', reason: null });
+        }
+      }
+    }
+  }
+
   // ---- generic workspace scan (personal agent living in the project dir)
   for (const name of ['MEMORY.md', 'memory/MEMORY.md']) {
     checkMemoryFile(path.join(project, name), '工作区');
@@ -423,11 +498,15 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
   for (const file of workspaceFiles.slice(0, 400)) {
     const text = readText(file, 500_000);
     if (text === null) continue;
-    for (const m of text.matchAll(OVERDUE_RE)) {
-      const due = new Date(m[1] + 'T23:59:59');
-      if (due < now && !/(已完成|done|closed|取消)/i.test(m[0])) {
+    for (const line of text.split('\n')) {
+      if (!/(TODO|FIXME|待办|提醒|截止|deadline)/i.test(line)) continue;
+      if (/(已完成|已关闭|done|closed|取消|cancelled|- \[x\])/i.test(line)) continue;
+      const dm = line.match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+      if (!dm) continue;
+      const due = new Date(`${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}T23:59:59`);
+      if (due < now) {
         add('TASK03', 'tasks', 'medium', '工作区', file,
-          `有一条带日期的待办已过期（${m[1]}），可能承诺了但没闭环`,
+          `有一条带日期的待办已过期（${dm[1]}-${dm[2].padStart(2, '0')}-${dm[3].padStart(2, '0')}），可能承诺了但没闭环`,
           '确认是否已完成：完成就标注关闭，没完成就重新排期');
         break;
       }
@@ -489,10 +568,14 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     skillByName.get(s.name).push(s);
   }
   for (const [name, list] of skillByName) {
-    const agents = [...new Set(list.map((x) => x.agent))];
-    if (list.length > 1) {
-      add('CFG02', 'config', 'low', agents.join(' / '), list[0].file,
-        `技能「${name}」装了 ${list.length} 份（${agents.join('、')}），版本不一致时行为会飘`,
+    const physical = [...new Map(list.map((x) => [x.real, x])).values()];
+    if (physical.length > 1) {
+      const agents = [...new Set(list.map((x) => x.agent))];
+      const forked = new Set(physical.map((x) => x.hash)).size > 1;
+      add('CFG02', 'config', 'low', agents.join(' / '), physical[0].file,
+        forked
+          ? `技能「${name}」有 ${physical.length} 份不同内容（${agents.join('、')}），版本已分叉，行为会飘`
+          : `技能「${name}」在 ${physical.length} 处重复安装（内容一致，${agents.join('、')}）`,
         '保留一份到共享目录 ~/.agents/skills，其余删除');
     }
   }
@@ -508,28 +591,43 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
         '统一到一处配置，其余引用或删除');
     }
   }
-  if (allSkills.length > 50) {
+  if (new Set(allSkills.map((x) => x.real)).size > 50) {
     add('BLOAT01', 'bloat', 'low', '全部', project,
-      `一共装了 ${allSkills.length} 个技能，技能目录本身每轮都要进上下文，太多会稀释触发准确率`,
+      `一共装了 ${new Set(allSkills.map((x) => x.real)).size} 个技能，技能目录本身每轮都要进上下文，太多会稀释触发准确率`,
       '删掉 3 个月没用过的技能');
   }
-  const contextTokens = Math.round((instructionChars + skillDescChars) / 2);
-  if (contextTokens > 8000) {
-    add('BLOAT02', 'bloat', 'medium', '全部', project,
-      `指令文件 + 技能描述估算每轮固定占用约 ${contextTokens} tokens，还没开始干活先烧一截`,
-      '精简指令文件，技能描述写短一点');
-  }
+  // contextTokens filled from context matrix totals below (single source)
   if (allMcp.length > 15) {
     add('BLOAT03', 'bloat', 'low', '全部', project,
       `一共配了 ${allMcp.length} 个 MCP 服务，工具清单越长模型越容易选错工具`,
       '按项目拆分，只启用当前需要的服务');
   }
 
-  // ---- scoring
+  for (const ctx of context) {
+    ctx.totalTokens = ctx.entries
+      .filter((e) => e.status === 'loaded' && typeof e.tokens === 'number')
+      .reduce((sum, e) => sum + e.tokens, 0);
+    ctx.loaded = ctx.entries.filter((e) => e.status === 'loaded').length;
+    ctx.skipped = ctx.entries.filter((e) => e.status === 'skipped').length;
+    ctx.entries.sort((a, b) => (b.tokens || 0) - (a.tokens || 0));
+  }
+  const contextTokens = context.length ? Math.max(...context.map((c) => c.totalTokens)) : 0;
+  if (contextTokens > 8000) {
+    const worst = context.reduce((a, b) => (b.totalTokens > a.totalTokens ? b : a));
+    add('BLOAT02', 'bloat', 'medium', worst.name, project,
+      `${worst.name} 固定上下文估算约 ${contextTokens} tokens/轮（下界，不含 MCP 工具清单），还没开始干活先烧一截`,
+      '精简指令文件，技能描述写短一点');
+  }
+
+  // ---- scoring (per-rule deduct capped at 30 so one systemic issue
+  // cannot zero out a whole dimension)
   const scores = {};
   for (const d of DIMENSIONS) {
-    const deduct = findings.filter((f) => f.dimension === d)
-      .reduce((sum, f) => sum + SEVERITY_DEDUCT[f.severity], 0);
+    const byRule = {};
+    for (const f of findings.filter((x) => x.dimension === d)) {
+      byRule[f.rule] = (byRule[f.rule] || 0) + SEVERITY_DEDUCT[f.severity];
+    }
+    const deduct = Object.values(byRule).reduce((sum, v) => sum + Math.min(v, 30), 0);
     scores[d] = Math.max(0, 100 - deduct);
   }
   const WEIGHTS = { security: 0.3, config: 0.25, memory: 0.15, tasks: 0.15, bloat: 0.15 };
@@ -539,20 +637,11 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
   findings.sort((a, b) =>
     SEVERITY_DEDUCT[b.severity] - SEVERITY_DEDUCT[a.severity] || a.rule.localeCompare(b.rule));
 
-  for (const ctx of context) {
-    ctx.totalTokens = ctx.entries
-      .filter((e) => e.status === 'loaded' && typeof e.tokens === 'number')
-      .reduce((s, e) => s + e.tokens, 0);
-    ctx.loaded = ctx.entries.filter((e) => e.status === 'loaded').length;
-    ctx.skipped = ctx.entries.filter((e) => e.status === 'skipped').length;
-    ctx.entries.sort((a, b) => (b.tokens || 0) - (a.tokens || 0));
-  }
-
   return {
     generatedAt: now.toISOString(),
     agents: agentsFound,
     context,
-    inventory: { skills: allSkills.length, mcpServers: allMcp.length, contextTokens },
+    inventory: { skills: new Set(allSkills.map((x) => x.real)).size, mcpServers: allMcp.length, contextTokens },
     scores, total, grade, findings,
   };
 }

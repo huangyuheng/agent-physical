@@ -6,7 +6,7 @@ You probably run several agents at once: Claude Code, Codex, DeepSeek Harness or
 
 `agent-checkup` read-only scans every agent on your machine — config, skills, memory, tasks — and produces a five-dimension health report: **Security · Config · Memory · Tasks & Channels · Bloat**. Every finding comes with an evidence path and a concrete fix.
 
-> **Privacy promise**: read-only, offline, never modifies config, never prints secret values. Credential files are only `stat`-ed for permissions, never read. Zero dependencies; audit the code line by line.
+> **Privacy promise**: read-only, no network requests during scanning, never modifies config, never prints secret values. Credential files are only `stat`-ed for permissions, never read. Zero dependencies; audit the code line by line.
 
 [中文 README](README.md)
 

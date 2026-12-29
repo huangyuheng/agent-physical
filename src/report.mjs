@@ -43,7 +43,7 @@ export function renderTerminal(r) {
     return lines.join('\n');
   }
   lines.push(`   检出 Agent：${r.agents.map((a) => a.name).join('、')}`);
-  lines.push(`   家底：${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP 服务 · 固定上下文约 ${r.inventory.contextTokens} tokens/轮`);
+  lines.push(`   家底：${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP 服务 · 单 Agent 固定上下文最高约 ${r.inventory.contextTokens} tokens/轮（下界）`);
   if (r.context && r.context.length) {
     lines.push('   上下文矩阵（每轮固定占用，估算）：');
     for (const ctx of r.context) {

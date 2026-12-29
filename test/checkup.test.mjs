@@ -145,3 +145,76 @@ test('上下文矩阵：加载/跳过与 token 估算', async () => {
   assert.match(renderTerminal(r), /上下文矩阵/);
   assert.match(renderHtml(r), /上下文矩阵/);
 });
+
+test('P0 共享技能去重：同一物理目录被多 Agent 共用不报 CFG02', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.agents/skills/shared/SKILL.md'),
+    '---\nname: shared\ndescription: 共享技能\n---\n正文\n');
+  write(path.join(home, '.codex/AGENTS.md'), '# codex\n');
+  write(path.join(home, '.kimi-code/AGENTS.md'), '# kimi\n');
+  const r = scan({ home, project });
+  assert.ok(!rules(r).includes('CFG02'), `不应报 CFG02，实际：${rules(r).join(',')}`);
+  assert.equal(r.inventory.skills, 1);
+});
+
+test('P0 项目级配置：只有 CLAUDE.md + .mcp.json 也能检出', () => {
+  const { home, project } = fixture();
+  write(path.join(project, 'CLAUDE.md'), '# 项目\n');
+  write(path.join(project, '.mcp.json'), JSON.stringify({
+    mcpServers: { demo: { command: 'npx', args: ['-y', 'demo-server'], env: { TOKEN: 'abcdefgh12345678' } } },
+  }));
+  const r = scan({ home, project });
+  assert.ok(r.agents.length > 0, '应检出项目配置');
+  assert.equal(r.inventory.mcpServers, 1);
+  assert.ok(rules(r).includes('SEC02'), '未锁版本应检出');
+  assert.ok(rules(r).includes('SEC01'), '明文 token 应检出');
+});
+
+test('P0 token 口径统一：总量等于矩阵单 Agent 最大值', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.claude/skills/good/SKILL.md'),
+    '---\nname: good\ndescription: 一个规矩的技能描述\n---\n正文\n');
+  write(path.join(project, 'CLAUDE.md'), '# 项目\n' + '用中文回复，写清楚。'.repeat(50) + '\n');
+  const r = scan({ home, project });
+  assert.equal(r.inventory.contextTokens, Math.max(...r.context.map((c) => c.totalTokens)));
+});
+
+test('P1 CFG05 否定语境不误报，真矛盾仍报', () => {
+  const a = fixture();
+  write(path.join(a.home, '.claude/skills/x/SKILL.md'), '---\nname: x\ndescription: d\n---\n');
+  write(path.join(a.project, 'CLAUDE.md'), '不要自动提交代码。\n');
+  assert.ok(!rules(scan(a)).includes('CFG05'));
+  const b = fixture();
+  write(path.join(b.home, '.claude/skills/x/SKILL.md'), '---\nname: x\ndescription: d\n---\n');
+  write(path.join(b.project, 'CLAUDE.md'), '不要自动提交。\n改完自动提交并推送。\n');
+  assert.ok(rules(scan(b)).includes('CFG05'));
+});
+
+test('P1 MCP 锁版本解析：latest/本地/uvx --from/--package', async () => {
+  const { isUnpinned } = await import('../src/scan.mjs');
+  assert.equal(isUnpinned({ command: 'npx', args: ['-y', 'foo@latest'] }), true);
+  assert.equal(isUnpinned({ command: 'npx', args: ['./local-server.js'] }), false);
+  assert.equal(isUnpinned({ command: 'uvx', args: ['--from', 'pkg==1.2.3', 'pkg'] }), false);
+  assert.equal(isUnpinned({ command: 'npx', args: ['--package=foo@1.2.3', 'foo'] }), false);
+  assert.equal(isUnpinned({ command: 'npx', args: ['-y', 'foo@1.2.3'] }), false);
+  assert.equal(isUnpinned({ command: 'npx', args: ['-y', '@scope/foo'] }), true);
+  assert.equal(isUnpinned({ command: 'npx', args: ['-y', 'foo@^1.0.0'] }), true);
+});
+
+test('P1 TASK03 已完成不报，中文日期与 checkbox', () => {
+  const { home, project } = fixture();
+  write(path.join(project, 'notes.md'),
+    'TODO 2020-01-01 已完成\n- [x] TODO 2020-01-02 做完了\n2020年1月3日 TODO 没做完的事\n');
+  const r = scan({ home, project });
+  assert.equal(r.findings.filter((f) => f.rule === 'TASK03').length, 1);
+});
+
+test('P1 密钥检测：YAML/TOML/env 格式与占位符白名单', async () => {
+  const { hasPlaintextSecret } = await import('../src/scan.mjs');
+  assert.equal(hasPlaintextSecret('api_key: "abcdefgh12345678"'), true);
+  assert.equal(hasPlaintextSecret('{"gateway":{"token":"abcdefgh12345678"}}'), true);
+  assert.equal(hasPlaintextSecret('api_key = "abcdefgh12345678"'), true);
+  assert.equal(hasPlaintextSecret('TOKEN=abcdefgh12345678'), true);
+  assert.equal(hasPlaintextSecret('api_key: "your-api-key-here"'), false);
+  assert.equal(hasPlaintextSecret('api_key: "${API_KEY}"'), false);
+});

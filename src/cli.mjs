@@ -12,11 +12,11 @@ for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--json') opts.json = true;
   else if (a === '--context') opts.context = true;
-  else if (a === '--html') opts.html = args[++i] || 'checkup-report.html';
+  else if (a === '--html') opts.html = (args[i + 1] && !args[i + 1].startsWith('-')) ? args[++i] : 'checkup-report.html';
   else if (a === '--home') opts.home = args[++i];
   else if (a === '--fail-on') opts.failOn = args[++i];
   else if (a === '-h' || a === '--help') { printHelp(); process.exit(0); }
-  else if (a === '-v' || a === '--version') { console.log('agent-checkup 0.1.0'); process.exit(0); }
+  else if (a === '-v' || a === '--version') { console.log('agent-physical 0.2.0'); process.exit(0); }
   else if (!a.startsWith('-')) opts.project = path.resolve(a);
   else { console.error(`未知参数：${a}`); printHelp(); process.exit(2); }
 }
@@ -56,6 +56,7 @@ if (opts.html) {
 
 if (opts.failOn) {
   const rank = { low: 1, medium: 2, high: 3 };
-  const threshold = rank[opts.failOn] || 3;
+  if (!rank[opts.failOn]) { console.error(`--fail-on 只接受 high|medium|low，收到：${opts.failOn}`); process.exit(2); }
+  const threshold = rank[opts.failOn];
   if (report.findings.some((f) => rank[f.severity] >= threshold)) process.exit(1);
 }
