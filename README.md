@@ -15,13 +15,17 @@
 ## 快速开始
 
 ```bash
-npx agent-checkup              # 体检当前目录 + 本机所有 Agent
-npx agent-checkup --html       # 额外生成一张可截图分享的 HTML 体检卡
-npx agent-checkup --json       # JSON 输出，供 CI / 脚本消费
-npx agent-checkup --fail-on medium   # CI 门禁：有中级以上问题就失败
+git clone https://github.com/huangyuheng/agent-checkup.git
+cd agent-checkup
+node src/cli.mjs .              # 体检当前目录 + 本机所有 Agent
+node src/cli.mjs . --html       # 额外生成一张可截图分享的 HTML 体检卡
+node src/cli.mjs . --json       # JSON 输出，供 CI / 脚本消费
+node src/cli.mjs . --fail-on medium   # CI 门禁：有中级以上问题就失败
 ```
 
-需要 Node.js ≥ 18。也可以克隆后直接跑：`node src/cli.mjs`。
+需要 Node.js ≥ 18，零依赖，克隆下来就能跑。
+
+> 注意：本项目是带连字符的 `agent-checkup`，与无连字符的 `agentcheckup` 不是同一个项目；我们主打国产 Agent（DeepSeek Harness、Kimi Code、TRAE、CodeBuddy）+ 个人 Agent 体检。
 
 ## 覆盖的 Agent
 

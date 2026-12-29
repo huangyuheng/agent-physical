@@ -15,13 +15,17 @@ You probably run several agents at once: Claude Code, Codex, DeepSeek Harness or
 ## Quick start
 
 ```bash
-npx agent-checkup                    # check current project + all local agents
-npx agent-checkup --html             # also emit a shareable HTML report card
-npx agent-checkup --json             # JSON output for CI / scripts
-npx agent-checkup --fail-on medium   # CI gate: fail on medium+ findings
+git clone https://github.com/huangyuheng/agent-checkup.git
+cd agent-checkup
+node src/cli.mjs .                    # check current project + all local agents
+node src/cli.mjs . --html             # also emit a shareable HTML report card
+node src/cli.mjs . --json             # JSON output for CI / scripts
+node src/cli.mjs . --fail-on medium   # CI gate: fail on medium+ findings
 ```
 
-Requires Node.js ≥ 18, or clone and run `node src/cli.mjs`.
+Requires Node.js ≥ 18. Zero dependencies — clone and run.
+
+> Note: this project is `agent-checkup` (with a hyphen), not the unrelated `agentcheckup`. We focus on Chinese-ecosystem agents (DeepSeek Harness, Kimi Code, TRAE, CodeBuddy) plus personal-agent checkups.
 
 ## Supported agents
 
