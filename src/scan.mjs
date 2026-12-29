@@ -78,6 +78,76 @@ export const ADAPTERS = [
     credentialFiles: ['.workbuddy/models.json'],
   },
   {
+    id: 'cursor', name: 'Cursor', kind: 'coding',
+    homeSkills: ['.cursor/skills'], projectSkills: ['.cursor/skills'],
+    homeMcp: ['.cursor/mcp.json'], projectMcp: ['.cursor/mcp.json'],
+    homeSettings: [], homeInstructions: [], projectInstructions: ['AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'opencode', name: 'OpenCode', kind: 'coding',
+    homeSkills: ['.config/opencode/skills'], projectSkills: ['.opencode/skills'],
+    homeMcp: ['.config/opencode/opencode.json', '.config/opencode/opencode.jsonc'],
+    projectMcp: ['opencode.json', 'opencode.jsonc', '.opencode/opencode.json'],
+    homeSettings: [], homeInstructions: ['.config/opencode/AGENTS.md'], projectInstructions: ['AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'gemini', name: 'Gemini CLI', kind: 'coding',
+    homeSkills: ['.gemini/skills'], projectSkills: ['.gemini/skills'],
+    homeMcp: ['.gemini/settings.json'], projectMcp: ['.gemini/settings.json'],
+    homeSettings: [], homeInstructions: ['.gemini/GEMINI.md'], projectInstructions: ['GEMINI.md'],
+    credentialFiles: ['.gemini/mcp-oauth-tokens.json'],
+  },
+  {
+    id: 'cline', name: 'Cline', kind: 'coding',
+    homeSkills: ['.cline/skills'], projectSkills: ['.cline/skills'],
+    homeMcp: ['.cline/data/settings/cline_mcp_settings.json', '.cline/mcp.json'], projectMcp: ['.cline/mcp.json'],
+    homeSettings: [], homeInstructions: [], projectInstructions: ['AGENTS.md', '.clinerules'],
+    credentialFiles: ['.cline/data/settings/providers.json'],
+  },
+  {
+    id: 'kilo', name: 'Kilo Code', kind: 'coding',
+    homeSkills: ['.config/kilo/skills', '.kilo/skills'], projectSkills: ['.kilo/skills', '.kilocode/skills'],
+    homeMcp: ['.config/kilo/kilo.jsonc', '.config/kilo/kilo.json'],
+    projectMcp: ['.kilo/kilo.jsonc', 'kilo.jsonc', '.kilo/kilo.json', 'kilo.json'],
+    homeSettings: [], homeInstructions: ['.config/kilo/AGENTS.md'], projectInstructions: ['AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'windsurf', name: 'Windsurf / Devin Desktop', kind: 'coding',
+    homeSkills: ['.codeium/windsurf/skills'], projectSkills: ['.windsurf/skills', '.devin/skills'],
+    homeMcp: ['.config/devin/mcp_config.json', '.codeium/windsurf/mcp_config.json'],
+    projectMcp: ['.devin/mcp_config.json', '.windsurf/mcp_config.json'],
+    homeSettings: [], homeInstructions: ['.codeium/windsurf/memories/global_rules.md'],
+    projectInstructions: ['AGENTS.md', '.windsurfrules'],
+    credentialFiles: [],
+  },
+  {
+    id: 'goose', name: 'Goose', kind: 'coding',
+    homeSkills: ['.config/goose/skills'], projectSkills: [],
+    homeMcp: ['.config/goose/config.yaml'], projectMcp: [],
+    homeSettings: [], homeInstructions: ['.config/goose/.goosehints'],
+    projectInstructions: ['.goosehints', 'AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'copilot', name: 'GitHub Copilot', kind: 'coding',
+    homeSkills: [], projectSkills: ['.github/skills'],
+    homeMcp: [], projectMcp: ['.vscode/mcp.json'],
+    homeSettings: [], homeInstructions: [], projectInstructions: ['.github/muse-instructions.md', 'AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
+    id: 'qoder', name: 'Qoder', kind: 'coding',
+    homeSkills: ['.qoder/skills', '.qoder-cn/skills'], projectSkills: ['.qoder/skills'],
+    homeMcp: ['.qoder/settings.json', '.qoder-cn/settings.json', '.qoder/mcp.json'],
+    projectMcp: ['.qoder/settings.json', '.qoder/mcp.json'],
+    homeSettings: [], homeInstructions: ['.qoder/AGENTS.md', '.qoder-cn/AGENTS.md'],
+    projectInstructions: ['AGENTS.md'],
+    credentialFiles: [],
+  },
+  {
     id: 'openclaw', name: 'OpenClaw', kind: 'personal',
     homeSkills: ['.openclaw/workspace/skills'], projectSkills: ['skills'],
     homeMcp: [], projectMcp: [],
@@ -166,6 +236,18 @@ function parseFrontmatter(text) {
 
 function parseMcpServers(file, text) {
   // Returns { servers: [{name, command, args, envKeys}], invalid: bool }
+  if (file.endsWith('.yaml') || file.endsWith('.yml')) {
+    // Goose: extensions: <name>: {cmd, args, type: stdio}
+    const servers = [];
+    const ext = text.split(/^extensions:\s*$/m)[1] || '';
+    for (const m of ext.matchAll(/^ {2}([A-Za-z0-9_-]+):\s*\n((?: {4}.*\n?)*)/gm)) {
+      const cmd = (m[2].match(/cmd:\s*(\S+)/) || [])[1];
+      if (!cmd) continue;
+      const argsRaw = (m[2].match(/args:\s*\[([^\]]*)\]/) || [])[1] || '';
+      servers.push({ name: m[1], command: cmd, args: argsRaw.split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) });
+    }
+    return { servers, invalid: false };
+  }
   if (file.endsWith('.toml')) {
     const servers = [];
     const re = /\[mcp_servers\.([A-Za-z0-9_-]+)\]([\s\S]*?)(?=\n\[|$)/g;
@@ -180,11 +262,14 @@ function parseMcpServers(file, text) {
     return { servers, invalid: false };
   }
   try {
-    const json = JSON.parse(text);
-    const map = json.mcpServers || json.servers || (json.mcp && json.mcp.servers) || {};
+    const cleaned = file.endsWith('.jsonc')
+      ? text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1').replace(/,(\s*[}\]])/g, '$1')
+      : text;
+    const json = JSON.parse(cleaned);
+    const map = json.mcpServers || json.servers || (json.mcp && (json.mcp.servers || json.mcp)) || {};
     const servers = Object.entries(map).map(([name, v]) => ({
       name,
-      command: (v && v.command) || '',
+      command: Array.isArray(v && v.command) ? v.command[0] || '' : (v && v.command) || '',
       args: Array.isArray(v && v.args) ? v.args.map(String) : [],
     }));
     return { servers, invalid: false };
@@ -315,16 +400,13 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       ...adapter.homeInstructions.map((d) => path.join(home, d)),
       ...adapter.projectInstructions.map((d) => path.join(project, d)),
     ];
-    const agentSpecificMcp = mcpFiles.filter((f) => /\.(codex|kimi-code|trae|codebuddy)[\/]/.test(f));
     const present =
       skillDirs.some((d) => isDir(d) && listDir(d).length > 0) ||
-      agentSpecificMcp.some(exists) || settingsFiles.some(exists) ||
+      mcpFiles.some((f) => exists(f) && !f.endsWith(`${path.sep}.mcp.json`)) ||
+      settingsFiles.some(exists) ||
       adapter.homeInstructions.some((d) => exists(path.join(home, d))) ||
       (adapter.memoryFiles || []).some((d) => exists(path.join(home, d))) ||
-      // project-level markers only count for agents with a distinctive dir
-      ['.claude', '.codex', '.dsh', '.kimi-code', '.trae', '.codebuddy']
-        .some((d) => adapter.id !== 'claude-code' || d === '.claude'
-          ? exists(path.join(project, d)) && JSON.stringify(adapter).includes(d) : false);
+      adapter.projectInstructions.some((d) => d.includes('/') && exists(path.join(project, d)));
     if (!present) continue;
     agentsFound.push({ id: adapter.id, name: adapter.name, kind: adapter.kind });
     const ctx = { id: adapter.id, name: adapter.name, kind: adapter.kind, entries: [] };

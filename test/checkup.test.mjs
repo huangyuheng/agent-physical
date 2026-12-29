@@ -339,3 +339,22 @@ test('ZCode / WorkBuddy 适配器', () => {
   assert.equal(r.inventory.mcpServers, 2);
   assert.ok(r.findings.some((f) => f.rule === 'SEC02' && f.agent === 'ZCode'));
 });
+
+test('新适配器：Cursor/OpenCode/Gemini/Cline/Kilo/Windsurf/Goose/Copilot/Qoder', () => {
+  const { home, project } = fixture();
+  write(path.join(home, '.cursor/skills/cs/SKILL.md'), '---\nname: cs\ndescription: d\n---\n');
+  write(path.join(home, '.config/opencode/opencode.json'), JSON.stringify({ mcp: { oc: { type: 'local', command: ['npx', '-y', 'foo'] } } }));
+  write(path.join(home, '.gemini/settings.json'), JSON.stringify({ mcpServers: { g: { command: 'uvx', args: ['pkg==1.2.3'] } } }));
+  write(path.join(home, '.cline/skills/cl/SKILL.md'), '---\nname: cl\ndescription: d\n---\n');
+  write(path.join(project, 'kilo.jsonc'), '{ // comment\n "mcp": { "k": { "command": ["npx", "bar@latest"] } }, }');
+  write(path.join(home, '.codeium/windsurf/skills/ws2/SKILL.md'), '---\nname: ws2\ndescription: d\n---\n');
+  write(path.join(home, '.config/goose/config.yaml'), 'extensions:\n  mem:\n    cmd: npx\n    args: [-y, "@modelcontextprotocol/server-memory"]\n    type: stdio\n');
+  write(path.join(project, '.github/muse-instructions.md'), '# copilot\n');
+  write(path.join(home, '.qoder-cn/skills/qs/SKILL.md'), '---\nname: qs\ndescription: d\n---\n');
+  const r = scan({ home, project });
+  const names = r.agents.map((a) => a.name);
+  for (const n of ['Cursor', 'OpenCode', 'Gemini CLI', 'Cline', 'Kilo Code', 'Windsurf / Devin Desktop', 'Goose', 'GitHub Copilot', 'Qoder']) {
+    assert.ok(names.includes(n), `应检出 ${n}，实际：${names.join(',')}`);
+  }
+  assert.ok(r.inventory.mcpServers >= 4, `MCP 应≥4，实际 ${r.inventory.mcpServers}`);
+});

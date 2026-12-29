@@ -55,7 +55,7 @@ function printHelp() {
   -h, --help           帮助
   -v, --version        版本
 
-覆盖：Claude Code · Codex · DeepSeek Harness · Kimi Code · TRAE · CodeBuddy · ZCode · WorkBuddy · OpenClaw · Hermes
+覆盖：19 个 Agent — Claude Code · Codex · Cursor · OpenCode · Gemini CLI · Cline · Kilo Code · Windsurf · Goose · Copilot · Qoder · DeepSeek Harness · Kimi Code · TRAE · CodeBuddy · ZCode · WorkBuddy · OpenClaw · Hermes
 承诺：只读扫描、扫描阶段不发起网络请求、不修改配置、不展示任何密钥原文。`);
 }
 
