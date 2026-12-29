@@ -124,3 +124,24 @@ test('空环境：不崩溃，提示未发现 Agent', () => {
   assert.equal(r.agents.length, 0);
   assert.match(renderTerminal(r), /没在本机发现/);
 });
+
+test('上下文矩阵：加载/跳过与 token 估算', async () => {
+  const { renderContext } = await import('../src/report.mjs');
+  const { home, project } = fixture();
+  write(path.join(home, '.claude/skills/good/SKILL.md'),
+    '---\nname: good\ndescription: 一个规矩的技能，描述足够长来产生 token 估算\n---\n正文\n');
+  write(path.join(home, '.claude/skills/broken/SKILL.md'), '# 没有 frontmatter\n');
+  write(path.join(project, 'CLAUDE.md'), '# 项目\n用中文回复。\n@missing.md\n');
+  write(path.join(project, '.mcp.json'), JSON.stringify({ mcpServers: { demo: { command: 'npx', args: ['demo@1.0.0'] } } }));
+  const r = scan({ home, project });
+  const ctx = r.context.find((c) => c.name === 'Claude Code');
+  assert.ok(ctx, '应有 Claude Code 矩阵');
+  assert.ok(ctx.totalTokens > 0);
+  assert.ok(ctx.entries.some((e) => e.type === 'instruction' && e.status === 'loaded' && e.tokens > 0));
+  assert.ok(ctx.entries.some((e) => e.type === 'skill' && e.label === 'good' && e.status === 'loaded'));
+  assert.ok(ctx.entries.some((e) => e.label === 'broken' && e.status === 'skipped'));
+  assert.ok(ctx.entries.some((e) => e.type === 'mcp' && e.tokens === null));
+  assert.match(renderContext(r), /上下文 \/ token 矩阵/);
+  assert.match(renderTerminal(r), /上下文矩阵/);
+  assert.match(renderHtml(r), /上下文矩阵/);
+});

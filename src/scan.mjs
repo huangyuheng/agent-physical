@@ -165,6 +165,15 @@ function parseMcpServers(file, text) {
   }
 }
 
+// Rough token estimate: CJK chars ~1 token / 1.5 chars, other text ~1 / 4.
+// Labeled as an estimate everywhere it is shown; no tokenizer dependency.
+export function estimateTokens(text) {
+  if (!text) return 0;
+  let cjk = 0;
+  for (const ch of text) if (ch >= '一' && ch <= '鿿') cjk++;
+  return Math.round(cjk / 1.5 + (text.length - cjk) / 4);
+}
+
 const isUnpinned = (server) => {
   const cmd = path.basename(server.command || '');
   if (!['npx', 'uvx', 'bunx', 'pnpm'].includes(cmd)) return false;
@@ -182,6 +191,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
     findings.push({ rule, dimension, severity, agent, path: displayPath(file, home, project), message, fix });
 
   const agentsFound = [];
+  const context = []; // per-agent loaded/skipped context matrix
   const allSkills = []; // {name, agent, file, description}
   const allMcp = [];    // {name, agent, file}
   let instructionChars = 0;
@@ -215,6 +225,10 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
           ? exists(path.join(project, d)) && JSON.stringify(adapter).includes(d) : false);
     if (!present) continue;
     agentsFound.push({ id: adapter.id, name: adapter.name, kind: adapter.kind });
+    const ctx = { id: adapter.id, name: adapter.name, kind: adapter.kind, entries: [] };
+    context.push(ctx);
+    const ctxAdd = (type, label, file, tokens, status = 'loaded', reason = null) =>
+      ctx.entries.push({ type, label, path: displayPath(file, home, project), tokens, status, reason });
 
     // ---- skills
     const seenSkillDirs = new Set();
@@ -232,6 +246,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
               add('CFG03', 'config', 'medium', adapter.name, full,
                 `技能「${entry.name}」多套了一层目录，SKILL.md 不在技能根目录，agent 加载不到`,
                 '把 SKILL.md 移到技能目录根部：skills/<名字>/SKILL.md');
+              ctxAdd('skill', entry.name, full, 0, 'skipped', 'SKILL.md 多套一层目录，加载不到');
             }
             continue;
           }
@@ -253,6 +268,12 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       const name = (fm && fm.name) || dirName;
       allSkills.push({ name, agent: adapter.name, file });
       skillDescChars += ((fm && fm.description) || '').length;
+      if (!fm || !fm.name || !fm.description) {
+        ctxAdd('skill', name, file, 0, 'skipped', '缺 frontmatter name/description，被静默忽略');
+      } else {
+        // Only name+description sit in context every turn; body loads on trigger.
+        ctxAdd('skill', name, file, estimateTokens(`${fm.name} ${fm.description}`));
+      }
       if (SKILL_RISK_RE.test(text)) {
         add('SEC06', 'security', 'high', adapter.name, file,
           `技能「${name}」含有高风险指令（覆盖指令/读取凭据目录/外发数据类表述），装之前请人工审一遍`,
@@ -286,18 +307,23 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
       }
     }
     for (const file of [...new Set(mcpFiles)]) {
-      if (scannedMcpFiles.has(file)) continue;
+      const firstScan = !scannedMcpFiles.has(file);
       scannedMcpFiles.add(file);
       const text = readText(file);
       if (text === null) continue;
       const { servers, invalid } = parseMcpServers(file, text);
       if (invalid) {
-        add('CFG07', 'config', 'medium', adapter.name, file,
+        if (firstScan) add('CFG07', 'config', 'medium', adapter.name, file,
           'MCP 配置文件不是合法 JSON，agent 会整份忽略它',
           '用 JSON 校验工具修复语法后重启 agent');
+        ctxAdd('mcp', path.basename(file), file, 0, 'skipped', '不是合法 JSON，整份被忽略');
         continue;
       }
       for (const s of servers) {
+        // Tool-list tokens are unknowable without starting the server; we
+        // never spawn servers, so MCP entries carry tokens: null.
+        ctxAdd('mcp', s.name, file, null);
+        if (!firstScan) continue;
         allMcp.push({ name: s.name, agent: adapter.name, file });
         if (isUnpinned(s)) {
           add('SEC02', 'security', 'medium', adapter.name, file,
@@ -309,10 +335,12 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
 
     // ---- instructions
     for (const file of [...new Set(instructionFiles)]) {
-      if (scannedInstructionFiles.has(file)) continue;
+      const firstScan = !scannedInstructionFiles.has(file);
       scannedInstructionFiles.add(file);
       const text = readText(file);
       if (text === null) continue;
+      ctxAdd('instruction', path.basename(file), file, estimateTokens(text));
+      if (!firstScan) continue;
       instructionChars += text.length;
       const lines = text.split('\n').length;
       if (lines > 300 || text.length > 20000) {
@@ -333,6 +361,7 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
           add('CFG06', 'config', 'low', adapter.name, file,
             `指令文件引用了不存在的 @${m[1]}，这部分指令实际没生效`,
             '修正路径或删除失效引用');
+          ctxAdd('instruction', `@${m[1]}`, ref, 0, 'skipped', '引用的文件不存在，没生效');
         }
       }
       if (SECRET_RE.test(text)) {
@@ -357,7 +386,10 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
 
     // ---- personal agent: memory + tasks
     for (const rel of adapter.memoryFiles || []) {
-      checkMemoryFile(path.join(home, rel), adapter.name);
+      const file = path.join(home, rel);
+      const text = readText(file);
+      if (text !== null) ctxAdd('memory', path.basename(file), file, estimateTokens(text));
+      checkMemoryFile(file, adapter.name);
     }
     for (const rel of adapter.taskFiles || []) {
       const file = path.join(home, rel);
@@ -507,9 +539,19 @@ export function scan({ home = os.homedir(), project = process.cwd(), now = new D
   findings.sort((a, b) =>
     SEVERITY_DEDUCT[b.severity] - SEVERITY_DEDUCT[a.severity] || a.rule.localeCompare(b.rule));
 
+  for (const ctx of context) {
+    ctx.totalTokens = ctx.entries
+      .filter((e) => e.status === 'loaded' && typeof e.tokens === 'number')
+      .reduce((s, e) => s + e.tokens, 0);
+    ctx.loaded = ctx.entries.filter((e) => e.status === 'loaded').length;
+    ctx.skipped = ctx.entries.filter((e) => e.status === 'skipped').length;
+    ctx.entries.sort((a, b) => (b.tokens || 0) - (a.tokens || 0));
+  }
+
   return {
     generatedAt: now.toISOString(),
     agents: agentsFound,
+    context,
     inventory: { skills: allSkills.length, mcpServers: allMcp.length, contextTokens },
     scores, total, grade, findings,
   };

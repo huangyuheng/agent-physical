@@ -21,6 +21,7 @@ node src/cli.mjs .                    # check current project + all local agents
 node src/cli.mjs . --html             # also emit a shareable HTML report card
 node src/cli.mjs . --json             # JSON output for CI / scripts
 node src/cli.mjs . --fail-on medium   # CI gate: fail on medium+ findings
+node src/cli.mjs . --context          # context/token matrix: what each agent actually loads or skips
 ```
 
 Requires Node.js ≥ 18. Zero dependencies — clone and run.

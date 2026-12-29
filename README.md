@@ -4,7 +4,7 @@
 
 你可能同时在用 Claude Code、Codex、DeepSeek Harness、Kimi Code 写代码，还有一个 OpenClaw / Hermes 在帮你管生活。技能装了一堆、MCP 配了一串、记忆文件越写越长、定时任务悄悄失败——这些问题平时没人告诉你。
 
-`agent-checkup` 只读扫描你本机所有 Agent 的配置、技能、记忆和任务，给出一张五维体检报告：**安全 · 配置 · 记忆 · 任务与通道 · 臃肿**，每处问题都带证据路径和修复建议。
+`agent-checkup` 只读扫描你本机所有 Agent 的配置、技能、记忆和任务，给出一张五维体检报告：**安全 · 配置 · 记忆 · 任务与通道 · 臃肿**，每处问题都带证据路径和修复建议。报告还带**上下文/token 矩阵**：每个 Agent 每轮实际加载了哪些指令/技能/记忆、估算吃多少 token、哪些被静默跳过及原因（`--context` 看明细）。
 
 > **隐私承诺**：只读扫描、不联网、不修改任何配置、不展示任何密钥原文。凭据文件只检查权限位，连内容都不读。零依赖，代码可逐行审计。
 
@@ -21,6 +21,7 @@ node src/cli.mjs .              # 体检当前目录 + 本机所有 Agent
 node src/cli.mjs . --html       # 额外生成一张可截图分享的 HTML 体检卡
 node src/cli.mjs . --json       # JSON 输出，供 CI / 脚本消费
 node src/cli.mjs . --fail-on medium   # CI 门禁：有中级以上问题就失败
+node src/cli.mjs . --context          # 上下文/token 矩阵：每个 Agent 实际加载/跳过了什么
 ```
 
 需要 Node.js ≥ 18，零依赖，克隆下来就能跑。

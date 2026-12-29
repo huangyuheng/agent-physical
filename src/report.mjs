@@ -5,6 +5,32 @@ const DIM_LABEL = {
 const SEV_LABEL = { high: '高', medium: '中', low: '低' };
 const SEV_ICON = { high: '🔴', medium: '🟠', low: '🟡' };
 
+const TYPE_LABEL = { instruction: '指令', skill: '技能', mcp: 'MCP', memory: '记忆' };
+
+export function renderContext(r) {
+  const lines = ['', 'Agent 体检 — 上下文 / token 矩阵', '   每个 Agent 每轮实际加载什么、跳过什么（token 为估算）', ''];
+  if (!r.context || r.context.length === 0) {
+    lines.push('   没在本机发现已知的 Agent 配置。', '');
+    return lines.join('\n');
+  }
+  for (const ctx of r.context) {
+    lines.push(`   ${ctx.name} — 固定上下文约 ${ctx.totalTokens} tokens/轮 · 加载 ${ctx.loaded} 项 · 跳过 ${ctx.skipped} 项`);
+    for (const e of ctx.entries) {
+      if (e.status === 'skipped') {
+        lines.push(`      ✗ [${TYPE_LABEL[e.type]}] ${e.label} — 跳过：${e.reason}（${e.path}）`);
+      } else if (e.tokens === null) {
+        lines.push(`      ✓ [${TYPE_LABEL[e.type]}] ${e.label} — 工具清单 token 未知（不启动 server 无法测）（${e.path}）`);
+      } else {
+        lines.push(`      ✓ [${TYPE_LABEL[e.type]}] ${e.label} — 约 ${e.tokens} tokens（${e.path}）`);
+      }
+    }
+    lines.push('');
+  }
+  lines.push('   说明：技能只算 name+description（正文触发时才加载）；MCP 工具清单需启动 server 才能测，本工具只读不启动，故不估算。');
+  lines.push('');
+  return lines.join('\n');
+}
+
 export function renderTerminal(r) {
   const lines = [];
   lines.push('');
@@ -18,6 +44,13 @@ export function renderTerminal(r) {
   }
   lines.push(`   检出 Agent：${r.agents.map((a) => a.name).join('、')}`);
   lines.push(`   家底：${r.inventory.skills} 个技能 · ${r.inventory.mcpServers} 个 MCP 服务 · 固定上下文约 ${r.inventory.contextTokens} tokens/轮`);
+  if (r.context && r.context.length) {
+    lines.push('   上下文矩阵（每轮固定占用，估算）：');
+    for (const ctx of r.context) {
+      lines.push(`      ${ctx.name}：约 ${ctx.totalTokens} tokens · 加载 ${ctx.loaded} 项${ctx.skipped ? ` · 跳过 ${ctx.skipped} 项` : ''}`);
+    }
+    lines.push('      明细加 --context 看每个 Agent 加载/跳过了什么');
+  }
   lines.push('');
   lines.push(`   综合评分 ${r.total}/100 — ${r.grade}`);
   for (const [dim, label] of Object.entries(DIM_LABEL)) {
@@ -64,6 +97,10 @@ export function renderHtml(r) {
   const riskBadge = maxSev
     ? `<span class="risk" style="color:${SEV_COLOR[maxSev]};background:${SEV_COLOR[maxSev]}14;border-color:${SEV_COLOR[maxSev]}40">${r.findings.length} 项 · ${SEV_LABEL[maxSev]}风险</span>`
     : '<span class="risk ok-badge">无风险项</span>';
+  const maxCtx = Math.max(1, ...(r.context || []).map((c) => c.totalTokens));
+  const ctxRows = (r.context || []).map((ctx) => `
+      <div class="dim"><div class="dim-head"><span>${esc(ctx.name)}<span class="ctx-meta">加载 ${ctx.loaded} 项${ctx.skipped ? ` · 跳过 ${ctx.skipped} 项` : ''}</span></span><b>约 ${ctx.totalTokens} tokens/轮</b></div>
+      <div class="bar"><div class="fill" style="width:${Math.round(ctx.totalTokens / maxCtx * 100)}%;background:#14B8A6"></div></div></div>`).join('');
   const findingRows = r.findings.length === 0
     ? '<div class="ok">未发现问题，你的 Agent 状态很好。</div>'
     : r.findings.map((f) => `
@@ -103,6 +140,7 @@ export function renderHtml(r) {
   .dim-head b{color:#0F172A;font-variant-numeric:tabular-nums}
   .bar{height:6px;background:#EEF2F7;border-radius:99px;margin-top:6px;overflow:hidden}
   .fill{height:100%;border-radius:99px}
+  .ctx-meta{color:#94A3B8;font-size:11px;margin-left:8px}
   .findings{margin-top:16px}
   .findings-head{display:flex;justify-content:space-between;align-items:center}
   .findings-head .panel-title{margin-bottom:0}
@@ -141,6 +179,7 @@ export function renderHtml(r) {
       ${dimRows}
     </div>
   </div>
+  ${ctxRows ? `<div class="panel findings"><div class="panel-title">上下文矩阵 · 每轮固定占用（估算）</div>${ctxRows}</div>` : ''}
   <div class="panel findings">
     <div class="findings-head"><span class="panel-title">待处理问题</span>${riskBadge}</div>
     ${findingRows}
